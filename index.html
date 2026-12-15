@@ -1188,6 +1188,97 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outlin
   .card, .rating-row, .review-score, .review-range::-webkit-slider-thumb, .review-btn { transition: none; }
 }
 
+/* =========================================================
+   评分页主题：以当前专辑封面作为整页背景（模糊 + 暗色遮罩）
+   ========================================================= */
+.review-dialog { --rv-red-bright: #ff4b40; }
+.review-dialog::before {
+  content: "";
+  position: fixed;
+  inset: -48px;
+  z-index: 0;
+  background: var(--rv-cover, none) center / cover no-repeat;
+  filter: blur(16px) brightness(0.62) saturate(1.05);
+  transform: scale(1.06);
+  opacity: 0.98;
+  pointer-events: none;
+}
+.review-dialog::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 78% 8%, rgba(255, 255, 255, 0.05), transparent 28rem),
+    linear-gradient(180deg, rgba(10, 8, 7, 0.46) 0%, rgba(10, 8, 7, 0.56) 34%, rgba(10, 8, 7, 0.8) 68%, rgba(10, 8, 7, 0.92) 100%);
+}
+.review-shell {
+  position: relative;
+  z-index: 1;
+  background: transparent;
+  scrollbar-color: rgba(244, 237, 229, 0.38) transparent;
+}
+.review-shell::-webkit-scrollbar-thumb { background: rgba(244, 237, 229, 0.32); background-clip: padding-box; }
+.review-topbar {
+  background: rgba(18, 15, 14, 0.78);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+}
+.review-paper { background: transparent; }
+.review-album { color: #f4ede5; }
+.review-kicker { display: inline-flex; align-items: center; padding: 5px 12px; border: 1px solid rgba(244, 237, 229, 0.16); border-radius: 999px; background: rgba(12, 10, 9, 0.6); color: #ff9a8f; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.review-title { color: #f4ede5; text-shadow: 0 3px 28px rgba(0, 0, 0, 0.6), 0 1px 3px rgba(0, 0, 0, 0.5); }
+.review-artist { color: #f4ede5; }
+.review-artist span { color: #e6dbd0; }
+.review-meta { color: #ece2d8; font-weight: 500; text-shadow: 0 1px 12px rgba(0, 0, 0, 0.7); }
+.review-byline { color: #eadfd5; text-shadow: 0 1px 12px rgba(0, 0, 0, 0.7); }
+.review-score { color: #f4ede5; border-color: #f4ede5; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 22px 44px rgba(0, 0, 0, 0.32); }
+.review-cover-box { border: 1px solid rgba(244, 237, 229, 0.18); box-shadow: 0 28px 56px rgba(0, 0, 0, 0.5); }
+.review-album .review-crown { fill: var(--rv-red-bright); }
+.review-album .review-bestnew-label { color: var(--rv-red-bright); }
+.review-album .review-score-display.is-best-new .review-score { color: var(--rv-red-bright); border-color: var(--rv-red-bright); }
+.review-author-field span { color: #f4ede5; text-shadow: 0 1px 10px rgba(0, 0, 0, 0.5); }
+.review-author-field input {
+  border-color: rgba(244, 237, 229, 0.3);
+  background: rgba(251, 248, 243, 0.96);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+}
+.review-save-status { color: rgba(244, 237, 229, 0.82); text-shadow: 0 1px 10px rgba(0, 0, 0, 0.5); }
+.review-save-status.is-saved { color: #a9e9be; }
+.review-btn {
+  border-color: rgba(244, 237, 229, 0.55);
+  background: rgba(15, 13, 12, 0.42);
+  color: #f4ede5;
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+.review-btn:hover { border-color: #f4ede5; background: #f4ede5; color: #171412; }
+.review-btn--listen { border-color: #f4ede5; background: #f4ede5; color: #171412; }
+.review-btn--listen:hover { border-color: var(--rv-red-bright); background: var(--rv-red-bright); color: #fff; }
+.review-btn--primary { border-color: var(--rv-red); background: var(--rv-red); color: #fff; }
+.review-btn--primary:hover { border-color: var(--rv-red-dark); background: var(--rv-red-dark); }
+.review-btn:disabled { border-color: rgba(244, 237, 229, 0.25); background: rgba(15, 13, 12, 0.25); color: rgba(244, 237, 229, 0.55); }
+.review-btn:disabled:hover { border-color: rgba(244, 237, 229, 0.25); background: rgba(15, 13, 12, 0.25); color: rgba(244, 237, 229, 0.55); }
+.review-btn--primary:disabled:hover { border-color: var(--rv-red); background: var(--rv-red); color: #fff; }
+.review-panel {
+  background: rgba(251, 248, 243, 0.94);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.3);
+}
+.review-comment-panel { background: rgba(251, 248, 243, 0.94); }
+.review-comment-panel textarea { background: rgba(255, 255, 255, 0.9); }
+.review-footnote {
+  padding: 12px 16px;
+  border: 1px solid rgba(244, 237, 229, 0.14);
+  border-radius: 14px;
+  background: rgba(12, 10, 9, 0.45);
+  color: rgba(244, 237, 229, 0.72);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+
   </style>
   <meta name="description" content="刘柏辛音乐作品介绍与互动档案，电脑端离线单文件网页。">
   <!-- 单文件离线电脑版：全部样式、脚本、封面与字体均已内嵌 -->
@@ -3109,6 +3200,7 @@ function openReview(workId, preserveUrl) {
 
   reviewWork = work;
   review = ensureWorkReview(work);
+  reviewDialog.style.setProperty("--rv-cover", 'url("' + work.cover + '")');
   reviewKicker.textContent = "ALBUMS · CHAPTER " + work.chapter;
   reviewTitle.textContent = work.title;
   reviewTitle.classList.toggle("is-cjk", hasCjk(work.title));
