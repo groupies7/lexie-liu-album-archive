@@ -1279,6 +1279,63 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outlin
   backdrop-filter: blur(10px);
 }
 
+/* =========================================================
+   评分面板：暗色毛玻璃（降低白色面积，与专辑封面背景统一）
+   ========================================================= */
+.review-panel {
+  border-color: rgba(244, 237, 229, 0.16);
+  background: rgba(17, 14, 13, 0.78);
+  box-shadow: 0 26px 64px rgba(0, 0, 0, 0.42);
+}
+.review-comment-panel { background: rgba(17, 14, 13, 0.78); }
+.review-section-kicker { color: var(--rv-red-bright); }
+.review-panel h3 { color: #f4ede5; }
+.review-progress { color: rgba(244, 237, 229, 0.72); }
+.review-bestnew-toggle { border-color: rgba(244, 237, 229, 0.3); color: rgba(244, 237, 229, 0.86); }
+.review-bestnew-toggle:hover { border-color: var(--rv-red-bright); color: var(--rv-red-bright); }
+.review-bestnew-toggle[aria-pressed="true"] { border-color: var(--rv-red); background: var(--rv-red); color: #fff; }
+.review-hint { color: rgba(244, 237, 229, 0.68); }
+.review-track-list { border-top-color: rgba(244, 237, 229, 0.26); }
+.review-track { border-bottom-color: rgba(244, 237, 229, 0.12); }
+.review-track:hover { background: rgba(255, 255, 255, 0.055); }
+.review-track-number { color: rgba(244, 237, 229, 0.52); }
+.review-track-name { color: #f4ede5; }
+.review-track-artist { color: rgba(244, 237, 229, 0.6); }
+.review-range::-webkit-slider-runnable-track { background: linear-gradient(to right, #f4ede5 0 var(--fill), rgba(244, 237, 229, 0.2) var(--fill) 100%); }
+.review-range::-webkit-slider-thumb { border-color: #f4ede5; background: #1a1513; }
+.review-range:focus-visible { outline-color: var(--rv-red-bright); }
+.review-range::-moz-range-track { background: rgba(244, 237, 229, 0.2); }
+.review-range::-moz-range-progress { background: #f4ede5; }
+.review-range::-moz-range-thumb { border-color: #f4ede5; background: #1a1513; }
+.review-track.is-high .review-range::-webkit-slider-runnable-track { background: linear-gradient(to right, var(--rv-red-bright) 0 var(--fill), rgba(255, 75, 64, 0.24) var(--fill) 100%); }
+.review-track.is-high .review-range::-webkit-slider-thumb { border-color: var(--rv-red-bright); }
+.review-track.is-high .review-range::-moz-range-progress { background: var(--rv-red-bright); }
+.review-track.is-high .review-range::-moz-range-thumb { border-color: var(--rv-red-bright); }
+.review-score-input { border-color: rgba(244, 237, 229, 0.42); background: rgba(255, 255, 255, 0.035); color: rgba(244, 237, 229, 0.8); }
+.review-score-input:hover { border-color: #f4ede5; color: #f4ede5; }
+.review-score-input:focus { border-color: #f4ede5; background: rgba(255, 255, 255, 0.12); color: #f4ede5; box-shadow: 0 0 0 3px rgba(244, 237, 229, 0.18); }
+.review-track.has-score .review-score-input { border-color: #f4ede5; color: #f4ede5; }
+.review-track.is-high .review-score-input { border-color: var(--rv-red-bright); color: var(--rv-red-bright); }
+.review-char-count { color: rgba(244, 237, 229, 0.62); }
+.review-char-count.is-warning { color: var(--rv-red-bright); }
+.review-comment-panel textarea { border-color: rgba(244, 237, 229, 0.24); background: rgba(255, 255, 255, 0.055); color: #f4ede5; }
+.review-comment-panel textarea::placeholder { color: rgba(244, 237, 229, 0.38); }
+.review-comment-panel textarea:focus { outline: 2px solid rgba(244, 237, 229, 0.7); }
+.review-summary { color: rgba(244, 237, 229, 0.7); }
+.review-summary strong { color: #f4ede5; }
+.review-text-btn { color: rgba(244, 237, 229, 0.72); }
+.review-text-btn:hover { color: var(--rv-red-bright); }
+.review-panel button:focus-visible { outline-color: var(--rv-red-bright); }
+.review-author-field input {
+  border-color: rgba(244, 237, 229, 0.28);
+  background: rgba(17, 14, 13, 0.62);
+  color: #f4ede5;
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+.review-author-field input::placeholder { color: rgba(244, 237, 229, 0.42); }
+.review-author-field input:focus { outline: 2px solid rgba(244, 237, 229, 0.72); }
+
   </style>
   <meta name="description" content="刘柏辛音乐作品介绍与互动档案，电脑端离线单文件网页。">
   <!-- 单文件离线电脑版：全部样式、脚本、封面与字体均已内嵌 -->
