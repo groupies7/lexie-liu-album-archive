@@ -2376,24 +2376,71 @@ function drawRoundedRect(context, x, y, width, height, radius) {
   context.closePath();
 }
 
-function wrapCanvasText(context, value, x, y, maxWidth, lineHeight, maxLines) {
-  var chars = String(value).split(""), line = "", lines = [], i;
+function wrapCanvasLines(context, value, maxWidth) {
+  var closingPunctuation = /[，。！？；：、）》」』”’】…,.!?;:]/,
+      keepTogether = ["刘柏辛", "Lexie Liu", "Groupies"],
+      source = String(value == null ? "" : value).replace(/\r/g, ""),
+      paragraphs = source.split(/\n+/),
+      lines = [];
 
-  for (i = 0; i < chars.length; i++) {
-    var test = line + chars[i];
-    if (context.measureText(test).width > maxWidth && line) {
-      lines.push(line);
-      line = chars[i];
-      if (lines.length === maxLines - 1) break;
-    } else {
-      line = test;
-    }
-  }
-  if (line && lines.length < maxLines) lines.push(line);
-  if (i < chars.length && lines.length) lines[lines.length - 1] += "…";
-  lines.forEach(function (textLine, index) {
-    context.fillText(textLine, x, y + index * lineHeight);
+  paragraphs = paragraphs.map(function (paragraph) {
+    return paragraph.replace(/\s+/g, " ").trim();
+  }).filter(function (paragraph) {
+    return paragraph.length > 0;
   });
+
+  paragraphs.forEach(function (paragraph, paragraphIndex) {
+    var tokens = [], line = "", offset = 0, rest, phrase, asciiWord, character, token, i;
+
+    while (offset < paragraph.length) {
+      rest = paragraph.slice(offset);
+      phrase = "";
+      for (i = 0; i < keepTogether.length; i++) {
+        if (rest.indexOf(keepTogether[i]) === 0) {
+          phrase = keepTogether[i];
+          break;
+        }
+      }
+      asciiWord = phrase ? null : rest.match(/^[A-Za-z0-9]+(?:[&.'’-][A-Za-z0-9]+)*/);
+      character = Array.from(rest)[0];
+      token = phrase || (asciiWord ? asciiWord[0] : character);
+      tokens.push(token);
+      offset += token.length;
+    }
+
+    tokens.forEach(function (word) {
+      var test = line + word;
+      if (line && context.measureText(test).width > maxWidth) {
+        if (closingPunctuation.test(word)) {
+          line = test;
+        } else {
+          lines.push({ text: line, paragraphEnd: false });
+          line = word;
+        }
+      } else {
+        line = test;
+      }
+    });
+
+    if (line) lines.push({ text: line, paragraphEnd: false });
+    if (lines.length && paragraphIndex < paragraphs.length - 1) {
+      lines[lines.length - 1].paragraphEnd = true;
+    }
+  });
+
+  return lines;
+}
+
+function layoutCanvasLines(lines, startY, lineHeight, paragraphGap) {
+  var entries = [], cursorY = startY;
+
+  lines.forEach(function (line, index) {
+    entries.push({ text: line.text, y: cursorY });
+    cursorY += lineHeight;
+    if (line.paragraphEnd && index < lines.length - 1) cursorY += paragraphGap;
+  });
+
+  return entries;
 }
 
 function fitCanvasText(context, value, maxWidth, startSize, minSize, fontFamily, weight) {
@@ -2412,12 +2459,33 @@ function createPosterBlob(work, coverImage, mode) {
         context = canvas.getContext("2d"),
         width = 1080,
         height = 1440,
-        background = context.createLinearGradient(0, 0, 0, height),
-        titleSize;
+        background,
+        titleSize,
+        conceptFont = '400 27px "Noto Sans SC", "Microsoft YaHei", sans-serif',
+        conceptLineHeight = 39,
+        paragraphGap = 7,
+        conceptLines,
+        conceptEntries,
+        lastConceptBaseline = 1110,
+        metaY,
+        ruleY,
+        footerY;
 
     var posterMode = mode === "winner" ? "winner" : "favorite";
     canvas.width = width;
     canvas.height = height;
+
+    context.font = conceptFont;
+    conceptLines = wrapCanvasLines(context, work.concept, 880);
+    conceptEntries = layoutCanvasLines(conceptLines, 1110, conceptLineHeight, paragraphGap);
+    if (conceptEntries.length) lastConceptBaseline = conceptEntries[conceptEntries.length - 1].y;
+    metaY = Math.max(1260, lastConceptBaseline + 86);
+    ruleY = metaY + 40;
+    footerY = ruleY + 50;
+    height = Math.max(1440, Math.ceil((footerY + 90) / 20) * 20);
+    canvas.height = height;
+
+    background = context.createLinearGradient(0, 0, 0, height);
     background.addColorStop(0, "#181311");
     background.addColorStop(1, "#0d0b0a");
     context.fillStyle = background;
@@ -2457,26 +2525,28 @@ function createPosterBlob(work, coverImage, mode) {
     context.fillText(work.date + " · " + work.typeText, 94, 1052);
 
     context.fillStyle = "#d2c6bc";
-    context.font = '400 28px "Noto Sans SC", "Microsoft YaHei", sans-serif';
-    wrapCanvasText(context, String(work.concept).replace(/\s*\n+\s*/g, " "), 94, 1110, 880, 43, 3);
+    context.font = conceptFont;
+    conceptEntries.forEach(function (line) {
+      context.fillText(line.text, 94, line.y);
+    });
 
     context.fillStyle = work.color || "#d9b18a";
     context.font = '700 23px ui-monospace, monospace';
-    context.fillText(posterMode === "winner" ? "本轮 PK 胜者" : "已收藏 " + favorites.length + " 张专辑", 94, 1260);
+    context.fillText(posterMode === "winner" ? "本轮 PK 胜者" : "已收藏 " + favorites.length + " 张专辑", 94, metaY);
 
     context.strokeStyle = "rgba(244, 237, 229, 0.16)";
     context.beginPath();
-    context.moveTo(94, 1300);
-    context.lineTo(width - 94, 1300);
+    context.moveTo(94, ruleY);
+    context.lineTo(width - 94, ruleY);
     context.stroke();
 
     context.fillStyle = "#f4ede5";
     context.font = '500 24px "Songti SC", "SimSun", serif';
-    context.fillText("刘柏辛专辑介绍", 94, 1350);
+    context.fillText("刘柏辛专辑介绍", 94, footerY);
     context.fillStyle = "#9f9187";
     context.font = '400 18px "Noto Sans SC", "Microsoft YaHei", sans-serif';
     context.textAlign = "right";
-    context.fillText(work.slug === "2029" || work.slug === "2030" ? "立刻唔 Groupies" : "Groupies", width - 94, 1350);
+    context.fillText(work.slug === "2029" || work.slug === "2030" ? "立刻唔 Groupies" : "Groupies", width - 94, footerY);
     context.textAlign = "left";
 
     try {
@@ -3473,7 +3543,14 @@ function createReviewPosterBlob(work, coverImage, review) {
         width = 1080, height = 1350,
         score = getReviewScore(review),
         trackList = getTrackList(work),
-        reviewText = (review.comment || "").replace(/\s+/g, " ").trim(),
+        reviewText = (review.comment || "").replace(/\r/g, "").trim(),
+        quoteFont = '400 31px "Noto Serif SC", "Songti SC", "SimSun", serif',
+        quoteLines = [],
+        quoteEntries = [],
+        quoteLastBaseline = 956,
+        statsY = 1128,
+        ruleY = 1190,
+        footerY = 1240,
         writer = reviewAuthor && reviewAuthor.trim() ? reviewAuthor.trim() : "未署名",
         titleCjk = hasCjk(work.title),
         titleFont = titleCjk ? '"Noto Serif SC", "Songti SC", "SimSun", serif' : '"Bodoni Moda", "Bodoni MT", Georgia, serif',
@@ -3483,6 +3560,18 @@ function createReviewPosterBlob(work, coverImage, review) {
         artistWidth, i, ringX = 786, ringY = 600, ringRadius = 88;
 
     canvas.width = width;
+    canvas.height = height;
+
+    if (reviewText) {
+      context.font = quoteFont;
+      quoteLines = wrapCanvasLines(context, "“" + reviewText + "”", 950);
+      quoteEntries = layoutCanvasLines(quoteLines, 956, 46, 10);
+      if (quoteEntries.length) quoteLastBaseline = quoteEntries[quoteEntries.length - 1].y;
+    }
+    statsY = Math.max(1128, quoteLastBaseline + 76);
+    ruleY = statsY + 62;
+    footerY = ruleY + 50;
+    height = Math.max(1350, Math.ceil((footerY + 110) / 20) * 20);
     canvas.height = height;
 
     context.fillStyle = "#f4efe7";
@@ -3578,8 +3667,10 @@ function createReviewPosterBlob(work, coverImage, review) {
 
     if (reviewText) {
       context.fillStyle = "#171412";
-      context.font = '400 31px "Noto Serif SC", "Songti SC", "SimSun", serif';
-      wrapCanvasText(context, "“" + reviewText + "”", 64, 956, 950, 46, 3);
+      context.font = quoteFont;
+      quoteEntries.forEach(function (line) {
+        context.fillText(line.text, 64, line.y);
+      });
     } else {
       context.fillStyle = "#6a6159";
       context.font = '400 28px "Noto Serif SC", "Songti SC", "SimSun", serif';
@@ -3600,19 +3691,19 @@ function createReviewPosterBlob(work, coverImage, review) {
     context.fillStyle = "#6a6159";
     statsSize = fitCanvasText(context, statsText, 952, 22, 15, '"Helvetica Neue", "PingFang SC", "Microsoft YaHei", Arial, sans-serif', "400");
     context.font = '400 ' + statsSize + 'px "Helvetica Neue", "PingFang SC", "Microsoft YaHei", Arial, sans-serif';
-    context.fillText(statsText, 64, 1128);
+    context.fillText(statsText, 64, statsY);
 
     context.strokeStyle = "rgba(23, 20, 18, 0.18)";
     context.beginPath();
-    context.moveTo(64, 1190);
-    context.lineTo(width - 64, 1190);
+    context.moveTo(64, ruleY);
+    context.lineTo(width - 64, ruleY);
     context.stroke();
 
     context.fillStyle = "#9a9086";
     context.font = '400 18px "Helvetica Neue", "PingFang SC", "Microsoft YaHei", Arial, sans-serif';
-    context.fillText("个人评分 · 仅供交流", 64, 1240);
+    context.fillText("个人评分 · 仅供交流", 64, footerY);
     context.textAlign = "right";
-    context.fillText("刘柏辛专辑介绍 · LEXIE LIU ARCHIVE", width - 64, 1240);
+    context.fillText("刘柏辛专辑介绍 · LEXIE LIU ARCHIVE", width - 64, footerY);
     context.textAlign = "left";
 
     try {
