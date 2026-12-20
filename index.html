@@ -419,44 +419,177 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outlin
 .compare-view { margin-top: 24px; }
 .compare-view[hidden] { display: none; }
 .compare-controls { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 18px; background: rgba(255, 248, 240, 0.035); }
-.pk-status { display: grid; flex: 1; grid-template-columns: auto minmax(0, 1fr); gap: 6px 16px; align-items: center; }
+.pk-status { display: grid; flex: 1; grid-template-columns: auto minmax(0, 1fr); gap: 7px 16px; align-items: center; }
 .pk-status > span { color: var(--accent); font-family: ui-monospace, monospace; font-size: 10px; font-weight: 800; letter-spacing: 0.08em; }
-.pk-status > strong { color: var(--text); font-size: 12px; font-weight: 700; }
+.pk-status > strong { color: var(--text); font-size: 13px; font-weight: 700; line-height: 1.5; }
 .pk-progress { grid-column: 1 / -1; height: 3px; overflow: hidden; border-radius: 999px; background: rgba(244, 237, 229, 0.12); }
 .pk-progress i { display: block; width: 0; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--accent), #fff1df); transition: width 0.25s ease; }
-#restartCompare { min-height: 40px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--muted); font-size: 11px; font-weight: 800; white-space: nowrap; }
-#restartCompare:hover { border-color: var(--accent); color: var(--accent); }
-.compare-stage { display: grid; grid-template-columns: minmax(0, 1fr) 46px minmax(0, 1fr); gap: 12px; align-items: stretch; margin-top: 18px; }
-.compare-card { overflow: hidden; border: 1px solid color-mix(in srgb, var(--compare-color) 40%, var(--line)); border-radius: 20px; background: color-mix(in srgb, var(--compare-color) 17%, #151110); }
-.compare-cover { position: relative; display: flex; min-height: 230px; padding: 18px; flex-direction: column; justify-content: space-between; background: linear-gradient(180deg, rgba(10, 8, 7, 0.05), rgba(10, 8, 7, 0.52)), var(--compare-cover) var(--compare-position, center) / cover no-repeat; }
-.compare-cover span { color: var(--compare-color); font-family: ui-monospace, monospace; font-size: 9px; font-weight: 800; letter-spacing: 0.14em; }
-.compare-cover strong { align-self: flex-end; max-width: 90%; color: #fff; font-family: "STSong", "SimSun", serif; font-size: clamp(28px, 3.4vw, 40px); font-weight: 500; line-height: 1.05; text-align: right; text-shadow: 0 3px 18px rgba(0, 0, 0, 0.62); }
+.pk-control-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.pk-control-actions button { min-height: 40px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--muted); font-size: 11px; font-weight: 800; white-space: nowrap; }
+.pk-control-actions button:hover { border-color: var(--accent); color: var(--accent); }
+#undoCompare { color: var(--text); }
+#undoCompare[hidden] { display: none; }
+
+/* PK 签表 */
+.pk-bracket { margin-top: 16px; padding: 16px 18px 18px; overflow: hidden; border: 1px solid var(--line); border-radius: 20px; background: linear-gradient(145deg, rgba(255, 248, 240, 0.045), rgba(255, 248, 240, 0.015)); }
+.pk-bracket-head { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 14px; }
+.pk-bracket-head span { color: var(--accent); font-family: ui-monospace, monospace; font-size: 9px; font-weight: 800; letter-spacing: 0.14em; }
+.pk-bracket-head strong { color: #d6cbc1; font-size: 12px; font-weight: 700; text-align: right; }
+.pk-bracket-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: stretch; }
+.pk-bracket-round { min-width: 0; padding: 11px; border: 1px solid rgba(244, 237, 229, 0.1); border-radius: 15px; background: rgba(14, 12, 11, 0.32); }
+.pk-bracket-round--final { border-color: rgba(217, 177, 138, 0.24); background: rgba(217, 177, 138, 0.035); }
+.pk-bracket-round-head { display: flex; align-items: baseline; gap: 7px; margin-bottom: 9px; }
+.pk-bracket-round-head > span { color: #7f736a; font-family: ui-monospace, monospace; font-size: 9px; font-weight: 800; }
+.pk-bracket-round-head > strong { color: var(--text); font-size: 12px; font-weight: 800; }
+.pk-bracket-round-head > small { margin-left: auto; color: var(--muted); font-size: 9px; }
+.pk-bracket-matches { display: grid; gap: 8px; }
+.pk-bracket-match { padding: 8px; border: 1px solid rgba(244, 237, 229, 0.1); border-radius: 11px; background: rgba(255, 248, 240, 0.025); transition: border-color 0.2s ease, background-color 0.2s ease, opacity 0.2s ease; }
+.pk-bracket-match.is-active { border-color: var(--accent); background: rgba(217, 177, 138, 0.075); box-shadow: 0 0 0 3px rgba(217, 177, 138, 0.08); }
+.pk-bracket-match.is-done { border-color: rgba(244, 237, 229, 0.17); }
+.pk-bracket-match.is-pending { opacity: 0.66; }
+.pk-bracket-match-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 5px; }
+.pk-bracket-match-head em { color: var(--muted); font-family: ui-monospace, monospace; font-size: 8px; font-style: normal; font-weight: 800; letter-spacing: 0.08em; }
+.pk-bracket-match.is-active .pk-bracket-match-head em { color: var(--accent); }
+.pk-bracket-match-head small { color: #8e8177; font-size: 9px; }
+.pk-bracket-slot { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 7px; align-items: center; min-height: 29px; padding: 3px 5px; border-radius: 7px; color: #cbbfb4; font-size: 10px; }
+.pk-bracket-slot + .pk-bracket-slot { margin-top: 3px; }
+.pk-bracket-slot i { width: 22px; height: 22px; border: 1px solid rgba(244, 237, 229, 0.14); border-radius: 6px; background: #211b18 center / cover no-repeat; }
+.pk-bracket-slot strong { overflow: hidden; font-size: 11px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.pk-bracket-slot small { color: #8e8177; font-size: 8px; white-space: nowrap; }
+.pk-bracket-slot.is-winner { background: rgba(217, 177, 138, 0.1); color: var(--text); }
+.pk-bracket-slot.is-winner small { color: var(--accent); }
+.pk-bracket-slot.is-loser { opacity: 0.45; }
+.pk-bracket-slot.is-bye small { color: var(--accent); }
+.pk-bracket-slot.is-pending { grid-template-columns: 22px minmax(0, 1fr); color: #81756c; font-style: italic; }
+.pk-bracket-slot.is-pending i { border-style: dashed; background: transparent; }
+
+/* 当前对决 */
+.compare-stage { display: grid; grid-template-columns: minmax(0, 1fr) 54px minmax(0, 1fr); gap: 12px; align-items: stretch; margin-top: 18px; }
+.compare-card { position: relative; min-width: 0; overflow: hidden; border: 1px solid color-mix(in srgb, var(--compare-color) 42%, var(--line)); border-radius: 20px; background: color-mix(in srgb, var(--compare-color) 16%, #151110); box-shadow: 0 18px 44px rgba(0, 0, 0, 0.17); }
+.compare-cover { position: relative; display: flex; min-height: 246px; padding: 18px; flex-direction: column; justify-content: space-between; background: linear-gradient(180deg, rgba(10, 8, 7, 0.06), rgba(10, 8, 7, 0.64)), var(--compare-cover) var(--compare-position, center) / cover no-repeat; }
+.compare-cover::after { content: ""; position: absolute; inset: auto 0 0; height: 42%; background: linear-gradient(180deg, transparent, rgba(10, 8, 7, 0.24)); pointer-events: none; }
+.compare-cover-top { position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.compare-cover-top > span { padding: 4px 8px; border: 1px solid rgba(255, 255, 255, 0.24); border-radius: 999px; background: rgba(10, 8, 7, 0.3); color: #fff; font-family: ui-monospace, monospace; font-size: 8px; font-weight: 800; letter-spacing: 0.1em; backdrop-filter: blur(8px); }
+.compare-cover-top > small { color: var(--compare-color); font-family: ui-monospace, monospace; font-size: 9px; font-weight: 800; letter-spacing: 0.12em; text-shadow: 0 1px 10px rgba(0, 0, 0, 0.55); }
+.compare-cover > strong { position: relative; z-index: 1; align-self: flex-end; max-width: 92%; color: #fff; font-family: "STSong", "SimSun", serif; font-size: clamp(28px, 3.4vw, 42px); font-weight: 500; line-height: 1.05; text-align: right; text-shadow: 0 3px 18px rgba(0, 0, 0, 0.65); }
 .compare-body { padding: 18px; }
 .compare-meta { display: flex; align-items: center; gap: 9px; color: var(--muted); font-size: 11px; }
 .compare-meta span { padding: 2px 8px; border: 1px solid var(--compare-color); border-radius: 999px; color: var(--compare-color); font-weight: 800; }
-.compare-body h3 { margin: 9px 0 0; color: var(--text); font-size: 25px; line-height: 1.15; }
-.compare-body > p { margin: 8px 0 0; color: #cbbfb4; font-size: 13px; line-height: 1.7; white-space: pre-line; }
+.compare-title-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-top: 9px; }
+.compare-title-row h3 { margin: 0; color: var(--text); font-size: 25px; line-height: 1.15; }
+.compare-detail-button { flex: 0 0 auto; min-height: 30px; padding: 0 10px; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: #cfc3b8; font-size: 10px; font-weight: 800; white-space: nowrap; }
+.compare-detail-button:hover { border-color: var(--compare-color); color: var(--compare-color); }
+.compare-body > p { margin: 9px 0 0; color: #cbbfb4; font-size: 13px; line-height: 1.72; white-space: pre-line; }
 .compare-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 13px; }
 .compare-tags span { padding: 3px 8px; border: 1px solid var(--line); border-radius: 999px; color: #d8cdc2; font-size: 10px; }
-.compare-tracks { margin: 15px 0 0; padding: 0; list-style: none; }
-.compare-tracks li { padding: 7px 9px; border-top: 1px solid var(--line); color: #ddd2c8; font-size: 11px; }
-.pk-win-button { width: 100%; min-height: 40px; margin-top: 16px; border: 1px solid var(--compare-color); border-radius: 999px; background: transparent; color: var(--compare-color); font-size: 12px; font-weight: 800; }
+.compare-tracks-label { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 15px; padding-top: 12px; border-top: 1px solid var(--line); color: #8f8278; font-family: ui-monospace, monospace; font-size: 8px; font-weight: 800; letter-spacing: 0.11em; }
+.compare-tracks { margin: 5px 0 0; padding: 0; list-style: none; }
+.compare-tracks li { padding: 6px 2px; border-bottom: 1px dashed rgba(244, 237, 229, 0.12); color: #e2d8ce; font-size: 11px; }
+.compare-tracks li:last-child { border-bottom: 0; }
+.compare-card-actions { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; margin-top: 15px; }
+.pk-win-button { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 43px; margin: 0; padding: 0 16px; border: 1px solid var(--compare-color); border-radius: 999px; background: transparent; color: var(--compare-color); font-size: 12px; font-weight: 800; transition: background-color 0.18s ease, color 0.18s ease; }
+.pk-win-button > span:last-child { font-size: 16px; line-height: 1; }
 .pk-win-button:hover { background: var(--compare-color); color: #080b0d; }
-.pk-champion-wrap { grid-column: 1 / -1; width: min(100%, 560px); margin: 0 auto; }
-.pk-champion-wrap::before { content: "FINAL WINNER"; display: block; margin-bottom: 10px; color: var(--accent); font-family: ui-monospace, monospace; font-size: 10px; font-weight: 800; letter-spacing: 0.14em; text-align: center; }
-.pk-champion-wrap .compare-card { border-color: var(--accent); box-shadow: 0 0 0 4px rgba(217, 177, 138, 0.1); }
-.compare-vs { display: grid; place-items: center; color: var(--accent); font-family: "Bodoni Moda", Georgia, serif; font-size: 18px; }
-.compare-summary { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 18px; }
+.pk-listen-button { min-width: 78px; min-height: 43px; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; background: rgba(255, 248, 240, 0.035); color: #d7cbc1; font-size: 11px; font-weight: 800; white-space: nowrap; }
+.pk-listen-button:hover { border-color: var(--compare-color); color: var(--compare-color); }
+.compare-vs { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; color: var(--accent); font-family: "Bodoni Moda", Georgia, serif; }
+.compare-vs::before, .compare-vs::after { content: ""; width: 1px; height: 28px; background: linear-gradient(180deg, transparent, rgba(217, 177, 138, 0.5)); }
+.compare-vs::after { transform: rotate(180deg); }
+.compare-vs span { font-size: 19px; font-style: italic; line-height: 1; }
+.compare-vs small { color: #9e9084; font-family: "Noto Sans SC", "Microsoft YaHei", sans-serif; font-size: 9px; font-weight: 700; letter-spacing: 0.08em; }
+.compare-summary { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 16px; }
+.compare-summary:empty { display: none; }
 .compare-summary span { padding: 7px 11px; border: 1px solid var(--line); border-radius: 999px; color: #d6cbc1; font-size: 11px; }
 .compare-summary strong { color: var(--accent); }
+
+/* PK 冠军结果与偏好画像 */
+.pk-result { grid-column: 1 / -1; display: grid; gap: 16px; width: 100%; }
+.pk-result-hero { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(280px, 0.85fr); gap: 24px; align-items: stretch; overflow: hidden; padding: clamp(22px, 3vw, 34px); border: 1px solid color-mix(in srgb, var(--champion-color) 48%, var(--line)); border-radius: 24px; background: radial-gradient(circle at 8% 0%, color-mix(in srgb, var(--champion-color) 19%, transparent), transparent 44%), linear-gradient(135deg, rgba(255, 248, 240, 0.055), rgba(255, 248, 240, 0.018)); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.2); }
+.pk-result-copy { align-self: center; min-width: 0; }
+.pk-result-copy .eyebrow { margin-bottom: 10px; }
+.pk-result-kicker { margin: 0; color: #d8ccc2; font-size: 13px; font-weight: 700; letter-spacing: 0.02em; }
+.pk-result-copy h3 { margin: 10px 0 0; color: var(--text); font-family: "Noto Serif SC", "Source Han Serif SC", "STSong", serif; font-size: clamp(40px, 5.6vw, 72px); font-weight: 500; line-height: 1.02; letter-spacing: -0.02em; overflow-wrap: anywhere; }
+.pk-result-copy > p:not(.eyebrow):not(.pk-result-kicker) { max-width: 620px; margin: 16px 0 0; color: #cbbfb4; font-size: 14px; line-height: 1.8; white-space: pre-line; }
+.pk-result-facts { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 18px; }
+.pk-result-facts span { padding: 5px 9px; border: 1px solid color-mix(in srgb, var(--champion-color) 42%, var(--line)); border-radius: 999px; color: #e9dfd5; font-size: 10px; font-weight: 800; }
+.pk-result-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; }
+.pk-result-actions button { min-height: 42px; padding: 0 15px; border: 1px solid var(--line); border-radius: 999px; background: rgba(255, 248, 240, 0.035); color: #ded3c9; font-size: 12px; font-weight: 800; }
+.pk-result-actions button:hover { border-color: var(--champion-color); color: var(--champion-color); }
+.pk-result-actions .pk-result-primary { border-color: var(--champion-color); background: var(--champion-color); color: #100d0b; }
+.pk-result-actions .pk-result-primary:hover { background: #fff5e8; border-color: #fff5e8; color: #100d0b; }
+.pk-result-cover { position: relative; display: flex; min-height: 320px; padding: 20px; flex-direction: column; justify-content: space-between; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 18px; background: linear-gradient(180deg, rgba(10, 8, 7, 0.03), rgba(10, 8, 7, 0.68)), var(--champion-cover) center / cover no-repeat; box-shadow: 0 16px 36px rgba(0, 0, 0, 0.25); }
+.pk-result-cover::before { content: "01"; position: absolute; top: -24px; right: 8px; color: rgba(255, 255, 255, 0.12); font-family: "Bodoni Moda", Georgia, serif; font-size: 118px; line-height: 1; }
+.pk-result-cover span { position: relative; align-self: flex-start; padding: 5px 9px; border: 1px solid rgba(255, 255, 255, 0.28); border-radius: 999px; background: rgba(10, 8, 7, 0.32); color: #fff; font-family: ui-monospace, monospace; font-size: 9px; font-weight: 800; letter-spacing: 0.13em; backdrop-filter: blur(8px); }
+.pk-result-cover strong { position: relative; align-self: flex-end; max-width: 92%; color: #fff; font-family: "STSong", "SimSun", serif; font-size: clamp(34px, 4.4vw, 54px); font-weight: 500; line-height: 1.04; text-align: right; text-shadow: 0 4px 22px rgba(0, 0, 0, 0.65); }
+.pk-result-grid { display: grid; grid-template-columns: minmax(0, 0.86fr) minmax(0, 1.14fr); gap: 16px; }
+.pk-listen-card, .pk-history-card { min-width: 0; padding: 20px; border: 1px solid var(--line); border-radius: 20px; background: rgba(255, 248, 240, 0.032); }
+.pk-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.pk-panel-head span { color: var(--accent); font-family: ui-monospace, monospace; font-size: 9px; font-weight: 800; letter-spacing: 0.13em; }
+.pk-panel-head strong { color: var(--text); font-size: 16px; font-weight: 800; }
+.pk-listen-lead { margin: 11px 0 0; color: #cbbfb4; font-size: 13px; line-height: 1.75; }
+.pk-champion-tracks { display: grid; gap: 8px; margin: 15px 0 0; padding: 0; list-style: none; }
+.pk-champion-tracks li { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 10px; align-items: center; min-height: 46px; padding: 8px 12px; border: 1px solid rgba(244, 237, 229, 0.1); border-radius: 12px; background: rgba(14, 12, 11, 0.25); }
+.pk-champion-tracks li > span { color: var(--accent); font-family: ui-monospace, monospace; font-size: 9px; font-weight: 800; letter-spacing: 0.08em; }
+.pk-champion-tracks li > strong { color: var(--text); font-family: "Noto Serif SC", "Source Han Serif SC", "STSong", serif; font-size: 15px; font-weight: 600; line-height: 1.4; }
+.pk-champion-meta { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 15px; }
+.pk-champion-meta > div { min-width: 0; padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: rgba(255, 248, 240, 0.025); }
+.pk-champion-meta span, .pk-champion-meta strong { display: block; }
+.pk-champion-meta span { color: #93867c; font-size: 9px; letter-spacing: 0.08em; }
+.pk-champion-meta strong { margin-top: 4px; color: #e4d9cf; font-size: 11px; font-weight: 800; line-height: 1.45; overflow-wrap: anywhere; }
+.pk-listen-actions { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; margin-top: 16px; }
+.pk-listen-actions button { min-height: 40px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: #ddd2c8; font-size: 11px; font-weight: 800; }
+.pk-listen-actions button:hover { border-color: var(--accent); color: var(--accent); }
+.pk-listen-actions .pk-listen-primary { border-color: var(--accent); background: var(--accent); color: #100d0b; }
+.pk-listen-actions .pk-listen-primary:hover { border-color: #fff1df; background: #fff1df; color: #100d0b; }
+.pk-history-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 15px 0 0; padding: 0; list-style: none; }
+.pk-history-item { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 9px; align-items: start; min-width: 0; padding: 10px; border: 1px solid rgba(244, 237, 229, 0.1); border-radius: 12px; background: rgba(14, 12, 11, 0.25); }
+.pk-history-item.is-champion-path { border-color: rgba(217, 177, 138, 0.35); background: rgba(217, 177, 138, 0.06); }
+.pk-history-item:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.pk-history-code { display: grid; min-width: 36px; height: 28px; place-items: center; padding: 0 6px; border: 1px solid rgba(244, 237, 229, 0.14); border-radius: 7px; color: var(--accent); font-family: ui-monospace, monospace; font-size: 8px; font-weight: 800; }
+.pk-history-item > div { min-width: 0; }
+.pk-history-item strong, .pk-history-item small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pk-history-item strong { color: var(--text); font-size: 11px; font-weight: 800; }
+.pk-history-item small { margin-top: 3px; color: #93867c; font-size: 9px; }
+
+@media (max-width: 900px) {
+  .pk-result-hero { grid-template-columns: 1fr; }
+  .pk-result-cover { min-height: 250px; order: -1; }
+  .pk-result-grid { grid-template-columns: 1fr; }
+}
 @media (max-width: 760px) {
   .compare-controls { flex-direction: column; align-items: stretch; }
-  #restartCompare { width: 100%; }
   .pk-status { grid-template-columns: 1fr; }
+  .pk-control-actions { justify-content: stretch; }
+  .pk-control-actions button { flex: 1 1 130px; }
+  .pk-bracket { padding: 14px; overflow: visible; }
+  .pk-bracket-head { align-items: flex-start; flex-direction: column; gap: 4px; }
+  .pk-bracket-head strong { text-align: left; }
+  .pk-bracket-grid { display: flex; gap: 10px; margin: 0 -2px; padding: 2px 2px 8px; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: thin; }
+  .pk-bracket-round { flex: 0 0 min(76vw, 280px); scroll-snap-align: start; }
   .compare-stage { grid-template-columns: 1fr; }
-  .compare-vs { min-height: 28px; }
-  .compare-cover { min-height: 210px; }
+  .compare-vs { min-height: 34px; flex-direction: row; }
+  .compare-vs::before, .compare-vs::after { width: 34px; height: 1px; background: linear-gradient(90deg, transparent, rgba(217, 177, 138, 0.5)); }
+  .compare-vs::after { transform: rotate(180deg); }
+  .compare-cover { min-height: 220px; }
+  .pk-result-hero { padding: 18px; }
+  .pk-result-cover { min-height: 230px; }
+  .pk-result-copy h3 { font-size: clamp(36px, 11vw, 54px); }
 }
+@media (max-width: 520px) {
+  .pk-status > strong { font-size: 12px; }
+  .compare-body { padding: 15px; }
+  .compare-title-row { flex-wrap: wrap; }
+  .pk-history-list { grid-template-columns: 1fr; }
+  .pk-history-item:last-child:nth-child(odd) { grid-column: auto; }
+  .pk-result-actions { display: grid; grid-template-columns: 1fr 1fr; }
+  .pk-result-actions .pk-result-primary { grid-column: 1 / -1; }
+}
+@media (max-width: 380px) {
+  .compare-card-actions { grid-template-columns: 1fr; }
+  .pk-listen-button { width: 100%; }
+  .pk-listen-actions { grid-template-columns: 1fr; }
+}
+
 /* 作品卡片 */
 .card {
   display: flex; flex-direction: column;
@@ -1336,9 +1469,890 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outlin
 .review-author-field input::placeholder { color: rgba(244, 237, 229, 0.42); }
 .review-author-field input:focus { outline: 2px solid rgba(244, 237, 229, 0.72); }
 
+
+/* =========================================================
+   我与刘柏辛的相遇 · 私人手记
+   ========================================================= */
+.encounter {
+  width: min(calc(100% - 40px), var(--max));
+  margin-inline: auto;
+  padding: 18px 0 44px;
+}
+.encounter-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 36px;
+  margin-bottom: 28px;
+}
+.encounter-heading .eyebrow { margin-bottom: 16px; letter-spacing: 0.24em; }
+.encounter-heading h2 {
+  margin: 0;
+  font-family: "Noto Serif SC", "Source Han Serif SC", "STSong", serif;
+  font-size: clamp(36px, 5.2vw, 60px);
+  font-weight: 500;
+  line-height: 1.08;
+  letter-spacing: 0.06em;
+}
+.encounter-heading > p {
+  max-width: 470px;
+  margin: 0 0 4px;
+  color: var(--muted);
+  font-family: "Noto Sans SC", "Microsoft YaHei", sans-serif;
+  font-size: 14px;
+  font-weight: 300;
+  line-height: 1.85;
+  letter-spacing: 0.035em;
+}
+.encounter-shell {
+  display: grid;
+  grid-template-columns: minmax(0, 1.12fr) minmax(340px, 0.88fr);
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 28px;
+  background: transparent;
+  box-shadow: none;
+}
+.encounter-editor {
+  padding: clamp(24px, 3.7vw, 42px);
+}
+.encounter-editor-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  margin-bottom: 24px;
+}
+.encounter-step {
+  display: grid;
+  flex: 0 0 auto;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  border: 1px solid rgba(217, 177, 138, 0.48);
+  border-radius: 50%;
+  color: var(--accent);
+  font-family: "Bodoni Moda", "Bodoni MT", Georgia, serif;
+  font-size: 13px;
+  letter-spacing: 0.05em;
+}
+.encounter-editor-head h3 {
+  margin: 0;
+  font-family: "Noto Serif SC", "Source Han Serif SC", "STSong", serif;
+  font-size: 22px;
+  font-weight: 500;
+  letter-spacing: 0.05em;
+}
+.encounter-editor-head p {
+  margin: 5px 0 0;
+  color: #988b81;
+  font-family: "Noto Sans SC", "Microsoft YaHei", sans-serif;
+  font-size: 12px;
+  line-height: 1.65;
+}
+.encounter-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 14px;
+}
+.encounter-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.encounter-field--wide,
+.encounter-story-field,
+.encounter-prompts { grid-column: 1 / -1; }
+.encounter-field-label,
+.encounter-story-head label {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  color: #d4c7bc;
+  font-family: "Noto Sans SC", "Microsoft YaHei", sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+}
+.encounter-field-label small,
+.encounter-story-head label small {
+  color: #84766c;
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.encounter-field input,
+.encounter-field select,
+.encounter-story-field textarea {
+  width: 100%;
+  border: 1px solid rgba(244, 237, 229, 0.15);
+  border-radius: 12px;
+  background-color: rgba(8, 7, 6, 0.48);
+  color: var(--text);
+  caret-color: var(--accent);
+  font: inherit;
+  font-family: "Noto Serif SC", "Source Han Serif SC", "STSong", serif;
+  transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+}
+.encounter-field input,
+.encounter-field select {
+  min-height: 46px;
+  padding: 0 13px;
+  font-size: 14px;
+}
+.encounter-field select {
+  padding-right: 38px;
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23d9b18a' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+  background-size: 10px 6px;
+}
+.encounter-field select option { background: #171312; color: var(--text); }
+.encounter-field-hint { margin-top: -2px; color: #887b71; font-family: "Noto Sans SC", "Microsoft YaHei", sans-serif; font-size: 10px; line-height: 1.55; letter-spacing: 0.02em; }
+.encounter-field input::placeholder,
+.encounter-story-field textarea::placeholder { color: #756a62; opacity: 1; }
+.encounter-field input:hover,
+.encounter-field select:hover,
+.encounter-story-field textarea:hover { border-color: rgba(217, 177, 138, 0.34); }
+.encounter-field input:focus,
+.encounter-field select:focus,
+.encounter-story-field textarea:focus {
+  outline: none;
+  border-color: rgba(217, 177, 138, 0.8);
+  background-color: rgba(12, 10, 9, 0.7);
+  box-shadow: 0 0 0 3px rgba(217, 177, 138, 0.1);
+}
+.encounter-story-field textarea[aria-invalid="true"] {
+  border-color: rgba(228, 129, 109, 0.9);
+  box-shadow: 0 0 0 3px rgba(228, 129, 109, 0.09);
+}
+.encounter-story-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+}
+.encounter-story-head label { display: inline-flex; }
+.encounter-story-head > span {
+  color: #8d8076;
+  font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+  font-size: 10px;
+  letter-spacing: 0.04em;
+}
+.encounter-story-head > span.is-near-limit { color: #e4ab83; }
+.encounter-story-field textarea {
+  min-height: 178px;
+  padding: 13px 14px;
+  resize: vertical;
+  font-size: 15px;
+  line-height: 1.85;
+}
+.encounter-prompts {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding-top: 2px;
+}
+.encounter-prompts > span {
+  flex: 0 0 auto;
+  padding-top: 6px;
+  color: #8f8278;
+  font-family: "Noto Sans SC", "Microsoft YaHei", sans-serif;
+  font-size: 11px;
+}
+.encounter-prompts > div { display: flex; flex-wrap: wrap; gap: 7px; }
+.encounter-prompt {
+  min-height: 29px;
+  padding: 3px 10px;
+  border: 1px solid rgba(217, 177, 138, 0.22);
+  border-radius: 999px;
+  background: rgba(217, 177, 138, 0.045);
+  color: #cdbfb3;
+  font-family: "Noto Sans SC", "Microsoft YaHei", sans-serif;
+  font-size: 11px;
+  transition: border-color 0.2s ease, background-color 0.2s ease, color 0.2s ease, transform 0.2s ease;
+}
+.encounter-prompt:hover {
+  border-color: rgba(217, 177, 138, 0.68);
+  background: rgba(217, 177, 138, 0.11);
+  color: var(--text);
+  transform: translateY(-1px);
+}
+.encounter-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 9px;
+  margin-top: 23px;
+}
+.encounter-btn {
+  min-height: 43px;
+  padding: 0 17px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-family: "Noto Sans SC", "Microsoft YaHei", sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  transition: border-color 0.2s ease, background-color 0.2s ease, color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+}
+.encounter-btn--primary {
+  border-color: var(--accent);
+  background: linear-gradient(135deg, #ecd0b4, #d5a87f);
+  box-shadow: 0 8px 24px rgba(217, 177, 138, 0.14);
+  color: #1b120d;
+}
+.encounter-btn--primary:hover {
+  box-shadow: 0 11px 28px rgba(217, 177, 138, 0.24);
+  transform: translateY(-2px);
+}
+.encounter-btn--secondary {
+  border-color: rgba(244, 237, 229, 0.18);
+  background: rgba(255, 248, 240, 0.035);
+  color: #e3d8ce;
+}
+.encounter-btn--secondary:hover { border-color: var(--accent); color: var(--accent); }
+.encounter-btn--clear {
+  margin-left: auto;
+  padding-inline: 10px;
+  background: transparent;
+  color: #94877d;
+  font-weight: 500;
+}
+.encounter-btn--clear:hover { color: #e6b49e; }
+.encounter-status {
+  min-height: 1.65em;
+  margin: 12px 0 0;
+  color: #95887e;
+  font-family: "Noto Sans SC", "Microsoft YaHei", sans-serif;
+  font-size: 11px;
+  line-height: 1.65;
+}
+.encounter-status[data-tone="success"] { color: #cdd9bd; }
+.encounter-status[data-tone="dirty"] { color: #e1b98f; }
+.encounter-status[data-tone="error"] { color: #eba18f; }
+.encounter-preview {
+  --encounter-cover: none;
+  --encounter-cover-position: 50% 35%;
+  --encounter-cover-accent: var(--accent);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  margin: 12px 12px 12px 0;
+  padding: clamp(25px, 3.2vw, 38px);
+  overflow: hidden;
+  border: 1px solid rgba(244, 237, 229, 0.2);
+  border-radius: 21px;
+  background: transparent;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  transition: border-color 0.35s ease, box-shadow 0.35s ease;
+}
+.encounter-preview.has-cover {
+  border-color: var(--encounter-cover-accent);
+  background-color: transparent;
+  background-image: var(--encounter-cover);
+  background-position: var(--encounter-cover-position);
+  background-size: cover;
+  background-repeat: no-repeat;
+  box-shadow: 0 22px 48px rgba(0, 0, 0, 0.28), 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+.encounter-preview.has-cover::before { color: rgba(255, 255, 255, 0.16); }
+.encounter-preview.has-cover::after {
+  background: linear-gradient(180deg, transparent, var(--encounter-cover-accent) 20%, transparent 100%);
+  opacity: 0.72;
+}
+.encounter-preview::before {
+  content: "“";
+  position: absolute;
+  top: -33px;
+  right: 16px;
+  color: rgba(217, 177, 138, 0.105);
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 178px;
+  line-height: 1;
+  pointer-events: none;
+}
+.encounter-preview::after {
+  content: "";
+  position: absolute;
+  top: 34px;
+  bottom: 34px;
+  left: 0;
+  width: 2px;
+  background: linear-gradient(180deg, transparent, rgba(217, 177, 138, 0.68) 20%, rgba(217, 177, 138, 0.16) 80%, transparent);
+}
+.encounter-preview.is-fresh { animation: encounterPreviewGlow 0.7s ease; }
+.encounter-preview.has-cover .encounter-preview-top { color: #fffaf5; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.96), 0 2px 12px rgba(0, 0, 0, 0.86); }
+.encounter-preview.has-cover .encounter-preview-state {
+  border-color: rgba(255, 255, 255, 0.34);
+  background: rgba(8, 7, 6, 0.28);
+  color: #fffaf5;
+  -webkit-backdrop-filter: blur(7px);
+  backdrop-filter: blur(7px);
+}
+.encounter-preview.has-cover .encounter-preview-state.is-dirty { border-color: var(--encounter-cover-accent); background: rgba(15, 12, 10, 0.38); color: var(--encounter-cover-accent); }
+.encounter-preview.has-cover .encounter-preview-work { color: var(--encounter-cover-accent); text-shadow: 0 1px 3px rgba(0, 0, 0, 0.98), 0 2px 14px rgba(0, 0, 0, 0.88); }
+.encounter-preview.has-cover h3 { color: #fffdf9; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.98), 0 3px 16px rgba(0, 0, 0, 0.9), 0 0 30px rgba(0, 0, 0, 0.62); }
+.encounter-preview.has-cover .encounter-preview-body { color: #fffaf5; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.98), 0 2px 10px rgba(0, 0, 0, 0.92), 0 0 24px rgba(0, 0, 0, 0.68); }
+.encounter-preview.has-cover .encounter-preview-body.is-placeholder { color: rgba(255, 250, 245, 0.86); }
+.encounter-preview.has-cover .encounter-preview-foot { border-top-color: rgba(255, 255, 255, 0.34); }
+.encounter-preview.has-cover #encounterPreviewAuthor { color: #fffdf9; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.98), 0 2px 12px rgba(0, 0, 0, 0.88); }
+.encounter-preview.has-cover #encounterPreviewWhen { color: #fffaf5; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.98), 0 2px 12px rgba(0, 0, 0, 0.88); }
+.encounter-preview-top,
+.encounter-preview-main,
+.encounter-preview-foot { position: relative; z-index: 1; }
+.encounter-preview-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  color: #a3968b;
+  font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+  font-size: 9px;
+  letter-spacing: 0.16em;
+}
+.encounter-preview-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px;
+  border: 1px solid rgba(244, 237, 229, 0.14);
+  border-radius: 999px;
+  color: #b2a69d;
+  font-family: "Noto Sans SC", "Microsoft YaHei", sans-serif;
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+.encounter-preview-state::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #907f73;
+}
+.encounter-preview-state.is-dirty { border-color: rgba(217, 177, 138, 0.34); color: #e5bd94; }
+.encounter-preview-state.is-dirty::before { background: #d9b18a; }
+.encounter-preview-state.is-saved { border-color: rgba(183, 204, 154, 0.36); color: #cedbbd; }
+.encounter-preview-state.is-saved::before { background: #b7cc9a; box-shadow: 0 0 8px rgba(183, 204, 154, 0.5); }
+.encounter-preview-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 360px;
+  padding: 30px 0 27px;
+}
+.encounter-preview-work {
+  min-height: 1.65em;
+  margin: 0;
+  color: var(--accent);
+  font-family: "Noto Sans SC", "Microsoft YaHei", sans-serif;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+}
+.encounter-preview h3 {
+  margin: 13px 0 18px;
+  color: #fff8f2;
+  font-family: "Noto Serif SC", "Source Han Serif SC", "STSong", serif;
+  font-size: clamp(27px, 3vw, 36px);
+  font-weight: 500;
+  line-height: 1.38;
+  letter-spacing: 0.05em;
+  overflow-wrap: anywhere;
+}
+.encounter-preview-body {
+  max-height: 322px;
+  margin: 0;
+  padding-right: 6px;
+  overflow-y: auto;
+  color: #eadfd6;
+  font-family: "Noto Serif SC", "Source Han Serif SC", "STSong", serif;
+  font-size: 16px;
+  line-height: 1.95;
+  letter-spacing: 0.025em;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(217, 177, 138, 0.36) transparent;
+}
+.encounter-preview-body::-webkit-scrollbar { width: 5px; }
+.encounter-preview-body::-webkit-scrollbar-thumb { border-radius: 999px; background: rgba(217, 177, 138, 0.34); }
+.encounter-preview-body.is-placeholder { color: rgba(234, 223, 214, 0.48); font-style: italic; }
+.encounter-preview-foot {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 18px;
+  padding-top: 17px;
+  border-top: 1px solid rgba(244, 237, 229, 0.13);
+}
+#encounterPreviewAuthor {
+  color: #e7d9cf;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+#encounterPreviewWhen {
+  flex: 0 0 auto;
+  max-width: 55%;
+  color: #95877d;
+  font-family: "Noto Sans SC", "Microsoft YaHei", sans-serif;
+  font-size: 10px;
+  line-height: 1.6;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+@keyframes encounterPreviewGlow {
+  0% { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.045), 0 18px 40px rgba(0, 0, 0, 0.19), 0 0 0 0 rgba(217, 177, 138, 0.3); }
+  55% { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.045), 0 18px 40px rgba(0, 0, 0, 0.19), 0 0 0 8px rgba(217, 177, 138, 0.09); }
+  100% { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.045), 0 18px 40px rgba(0, 0, 0, 0.19), 0 0 0 0 rgba(217, 177, 138, 0); }
+}
+@media (max-width: 900px) {
+  .nav-links a[href="#encounter"] { display: none; }
+  .encounter-heading { align-items: flex-start; flex-direction: column; gap: 14px; }
+  .encounter-heading > p { max-width: 650px; }
+  .encounter-shell { grid-template-columns: 1fr; }
+  .encounter-preview { margin: 0 12px 12px; min-height: 470px; }
+  .encounter-preview-main { min-height: 290px; }
+}
+@media (max-width: 560px) {
+  .encounter { padding-top: 8px; padding-bottom: 28px; }
+  .encounter-heading { margin-bottom: 22px; }
+  .encounter-heading h2 { font-size: clamp(30px, 9vw, 38px); letter-spacing: 0.04em; }
+  .encounter-heading > p { font-size: 13px; }
+  .encounter-shell { border-radius: 22px; }
+  .encounter-editor { padding: 24px 18px 22px; }
+  .encounter-fields { grid-template-columns: 1fr; }
+  .encounter-prompts { flex-direction: column; gap: 7px; }
+  .encounter-prompts > span { padding-top: 0; }
+  .encounter-actions { align-items: stretch; }
+  .encounter-btn--primary,
+  .encounter-btn--secondary { flex: 1 1 calc(50% - 5px); }
+  .encounter-btn--clear { flex: 1 0 100%; margin-left: 0; justify-content: center; }
+  .encounter-preview { min-height: 430px; margin: 0 8px 8px; padding: 25px 22px; border-radius: 17px; }
+  .encounter-preview-main { min-height: 270px; padding: 25px 0 22px; }
+  .encounter-preview-foot { align-items: flex-start; flex-direction: column; gap: 7px; }
+  #encounterPreviewWhen { max-width: none; text-align: left; }
+}
+
+
+/* =========================================================
+   相遇手记 2.0 · 封面选择 / 双模式 / 金句心情 / 音乐联动 / 卡片
+   ========================================================= */
+.encounter-work-field,
+.encounter-mood-field {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.encounter-work-field > legend,
+.encounter-mood-field > legend {
+  width: 100%;
+  margin-bottom: 8px;
+  padding: 0;
+}
+.encounter-work-native { display: none !important; }
+.encounter-work-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+}
+.encounter-work-option {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  min-height: 70px;
+  padding: 7px 9px 7px 7px;
+  overflow: hidden;
+  border: 1px solid rgba(244, 237, 229, 0.14);
+  border-radius: 14px;
+  background: rgba(8, 7, 6, 0.2);
+  color: #d8ccc2;
+  font-family: "Noto Sans SC", "Microsoft YaHei", sans-serif;
+  text-align: left;
+  transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+}
+.encounter-work-option:hover {
+  border-color: rgba(217, 177, 138, 0.48);
+  background: rgba(217, 177, 138, 0.085);
+  transform: translateY(-1px);
+}
+.encounter-work-option img {
+  flex: 0 0 auto;
+  width: 54px;
+  height: 54px;
+  border-radius: 9px;
+  object-fit: cover;
+  box-shadow: 0 5px 14px rgba(0, 0, 0, 0.28);
+}
+.encounter-work-option > span {
+  min-width: 0;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: 0.02em;
+  overflow-wrap: anywhere;
+}
+.encounter-work-option.is-selected {
+  border-color: var(--option-accent, var(--accent));
+  background: rgba(217, 177, 138, 0.12);
+  box-shadow: inset 0 0 0 1px var(--option-accent, var(--accent)), 0 8px 22px rgba(0, 0, 0, 0.16);
+  color: #fffaf5;
+}
+.encounter-work-option.is-selected::after {
+  content: "✓";
+  position: absolute;
+  top: 6px;
+  right: 7px;
+  display: grid;
+  width: 18px;
+  height: 18px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--option-accent, var(--accent));
+  box-shadow: 0 3px 9px rgba(0, 0, 0, 0.32);
+  color: #17110d;
+  font-size: 10px;
+  font-weight: 900;
+}
+.encounter-work-option--none {
+  justify-content: center;
+  border-style: dashed;
+  color: #a1958b;
+  text-align: center;
+}
+.encounter-work-option--none.is-selected {
+  border-style: solid;
+  color: #fff4e9;
+}
+.encounter-work-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.encounter-work-meta .encounter-field-hint { flex: 1; margin-top: 0; }
+.encounter-work-detail {
+  flex: 0 0 auto;
+  min-height: 32px;
+  padding: 0 11px;
+  border: 1px solid rgba(244, 237, 229, 0.18);
+  border-radius: 999px;
+  background: rgba(255, 248, 240, 0.035);
+  color: #d7c9bd;
+  font-family: "Noto Sans SC", "Microsoft YaHei", sans-serif;
+  font-size: 10px;
+  font-weight: 700;
+  transition: border-color 0.2s ease, background-color 0.2s ease, color 0.2s ease;
+}
+.encounter-work-detail:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: rgba(217, 177, 138, 0.1);
+  color: var(--accent);
+}
+.encounter-work-detail:disabled { opacity: 0.36; cursor: not-allowed; }
+
+.encounter-mood-list { display: flex; flex-wrap: wrap; gap: 7px; }
+.encounter-mood {
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid rgba(244, 237, 229, 0.14);
+  border-radius: 999px;
+  background: rgba(255, 248, 240, 0.025);
+  color: #b7aba1;
+  font-family: "Noto Sans SC", "Microsoft YaHei", sans-serif;
+  font-size: 11px;
+  transition: border-color 0.2s ease, background-color 0.2s ease, color 0.2s ease, transform 0.2s ease;
+}
+.encounter-mood:hover {
+  border-color: rgba(217, 177, 138, 0.54);
+  color: #fff4e9;
+  transform: translateY(-1px);
+}
+.encounter-mood[aria-pressed="true"] {
+  border-color: rgba(217, 177, 138, 0.8);
+  background: rgba(217, 177, 138, 0.16);
+  box-shadow: 0 0 0 1px rgba(217, 177, 138, 0.12);
+  color: #fff7ef;
+}
+
+.encounter-btn--card {
+  border-color: rgba(217, 177, 138, 0.58);
+  background: rgba(217, 177, 138, 0.12);
+  color: #f0d1b4;
+}
+.encounter-btn--card:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: rgba(217, 177, 138, 0.2);
+  box-shadow: 0 8px 22px rgba(217, 177, 138, 0.13);
+  transform: translateY(-2px);
+}
+.encounter-btn:disabled { opacity: 0.48; cursor: wait; transform: none; }
+
+.encounter-preview-tools {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.encounter-mode-switch {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid rgba(244, 237, 229, 0.2);
+  border-radius: 999px;
+  background: rgba(8, 7, 6, 0.28);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+.encounter-mode-button {
+  min-height: 25px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #c5b8ad;
+  font-family: "Noto Sans SC", "Microsoft YaHei", sans-serif;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  transition: background-color 0.2s ease, color 0.2s ease, opacity 0.2s ease;
+}
+.encounter-mode-button:hover:not(:disabled):not(.is-active) { color: #fffaf5; }
+.encounter-mode-button.is-active { background: var(--accent); color: #1a120d; }
+.encounter-mode-button:disabled { opacity: 0.36; cursor: not-allowed; }
+
+.encounter-preview.has-cover.is-reading-mode {
+  background-image:
+    linear-gradient(180deg, rgba(7, 6, 5, 0.44) 0%, rgba(7, 6, 5, 0.66) 48%, rgba(7, 6, 5, 0.9) 100%),
+    linear-gradient(90deg, rgba(7, 6, 5, 0.58) 0%, rgba(7, 6, 5, 0.2) 60%, rgba(7, 6, 5, 0.4) 100%),
+    radial-gradient(circle at 50% 48%, rgba(8, 7, 6, 0.18), transparent 64%),
+    var(--encounter-cover);
+  background-position: center, center, center, var(--encounter-cover-position);
+  background-size: cover;
+  background-repeat: no-repeat;
+}
+
+.encounter-preview-moods {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: -6px 0 15px;
+}
+.encounter-preview-moods[hidden],
+.encounter-preview-quote[hidden],
+.encounter-preview-music[hidden] { display: none; }
+.encounter-preview-mood {
+  display: inline-flex;
+  align-items: center;
+  min-height: 27px;
+  padding: 0 10px;
+  border: 1px solid rgba(217, 177, 138, 0.46);
+  border-radius: 999px;
+  background: rgba(8, 7, 6, 0.34);
+  color: #fff1e5;
+  font-family: "Noto Sans SC", "Microsoft YaHei", sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  -webkit-backdrop-filter: blur(5px);
+  backdrop-filter: blur(5px);
+}
+.encounter-preview.has-cover .encounter-preview-mood {
+  border-color: var(--encounter-cover-accent);
+  background: rgba(8, 7, 6, 0.38);
+  color: #fffdf9;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.96), 0 1px 8px rgba(0, 0, 0, 0.86);
+}
+.encounter-preview-quote {
+  margin: 0 0 19px;
+  padding: 3px 0 3px 17px;
+  border-left: 2px solid var(--accent);
+  color: #f3d7ba;
+  font-family: "Noto Serif SC", "Source Han Serif SC", "STSong", serif;
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 1.75;
+  letter-spacing: 0.03em;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.encounter-preview.has-cover .encounter-preview-quote {
+  border-left-color: var(--encounter-cover-accent);
+  color: #fffaf5;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.98), 0 2px 12px rgba(0, 0, 0, 0.9), 0 0 24px rgba(0, 0, 0, 0.62);
+}
+.encounter-preview.has-music .encounter-preview-body { max-height: 255px; }
+
+.encounter-preview-music {
+  position: relative;
+  z-index: 1;
+  margin-top: 17px;
+  padding: 15px 16px 14px;
+  border: 1px solid rgba(244, 237, 229, 0.19);
+  border-radius: 16px;
+  background: rgba(8, 7, 6, 0.16);
+  -webkit-backdrop-filter: blur(7px);
+  backdrop-filter: blur(7px);
+}
+.encounter-preview.has-cover .encounter-preview-music {
+  border-color: rgba(255, 255, 255, 0.28);
+  background: rgba(8, 7, 6, 0.24);
+}
+.encounter-preview.has-cover.is-reading-mode .encounter-preview-music { background: rgba(8, 7, 6, 0.38); }
+.encounter-preview-music-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--accent);
+  font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+  font-size: 9px;
+  letter-spacing: 0.14em;
+}
+.encounter-preview.has-cover .encounter-preview-music-head { color: var(--encounter-cover-accent); text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9); }
+#encounterPreviewMusicMeta {
+  color: #9e9187;
+  font-family: "Noto Sans SC", "Microsoft YaHei", sans-serif;
+  font-size: 10px;
+  letter-spacing: 0.05em;
+  text-align: right;
+}
+.encounter-preview.has-cover #encounterPreviewMusicMeta { color: rgba(255, 250, 245, 0.88); text-shadow: 0 1px 7px rgba(0, 0, 0, 0.92); }
+.encounter-preview-music-concept {
+  margin: 10px 0 0;
+  color: #d5c8bd;
+  font-family: "Noto Sans SC", "Microsoft YaHei", sans-serif;
+  font-size: 12px;
+  line-height: 1.7;
+  letter-spacing: 0.015em;
+  overflow-wrap: anywhere;
+}
+.encounter-preview.has-cover .encounter-preview-music-concept { color: #fffaf5; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.96), 0 2px 10px rgba(0, 0, 0, 0.88); }
+.encounter-preview-music-tracks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin: 9px 0 0;
+  color: #d9cdc2;
+  font-family: "Noto Sans SC", "Microsoft YaHei", sans-serif;
+  font-size: 11px;
+  line-height: 1.6;
+}
+.encounter-preview-music-tracks span { color: var(--accent); font-size: 10px; letter-spacing: 0.08em; }
+.encounter-preview-music-tracks strong { font-weight: 600; }
+.encounter-preview.has-cover .encounter-preview-music-tracks { color: #fffaf5; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.92); }
+.encounter-preview.has-cover .encounter-preview-music-tracks span { color: var(--encounter-cover-accent); }
+.encounter-preview-music-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 12px;
+}
+.encounter-preview-music-actions button {
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid rgba(244, 237, 229, 0.3);
+  border-radius: 999px;
+  background: rgba(8, 7, 6, 0.34);
+  color: #fff4ea;
+  font-family: "Noto Sans SC", "Microsoft YaHei", sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  transition: border-color 0.2s ease, background-color 0.2s ease, color 0.2s ease, transform 0.2s ease;
+}
+.encounter-preview-music-actions button:hover {
+  border-color: var(--accent);
+  color: #fff;
+  transform: translateY(-1px);
+}
+#encounterPreviewListenBtn {
+  border-color: var(--accent);
+  background: linear-gradient(135deg, #ecd0b4, #d5a87f);
+  color: #1b120d;
+}
+.encounter-preview.has-cover #encounterPreviewListenBtn {
+  border-color: var(--encounter-cover-accent);
+  background: var(--encounter-cover-accent);
+  color: #18110d;
+  text-shadow: none;
+}
+.encounter-preview-music + .encounter-preview-foot { margin-top: 16px; }
+
+.encounter-card-dialog { width: min(680px, calc(100% - 32px)); }
+.encounter-card-dialog .poster-preview-wrap {
+  padding: 12px;
+  background: radial-gradient(circle at 50% 0%, rgba(217, 177, 138, 0.12), transparent 52%), #0d0b0a;
+}
+#encounterCardPreview { width: 100%; max-height: 72vh; object-fit: contain; border-radius: 12px; }
+#downloadEncounterCard {
+  border-color: var(--accent);
+  background: linear-gradient(135deg, #ecd0b4, #d5a87f);
+  color: #1b120d;
+  font-weight: 800;
+}
+#downloadEncounterCard:disabled { opacity: 0.42; cursor: wait; }
+
+@media (max-width: 560px) {
+  .encounter-work-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .encounter-work-option { min-height: 60px; gap: 7px; padding: 6px; }
+  .encounter-work-option img { width: 46px; height: 46px; border-radius: 8px; }
+  .encounter-work-option > span { font-size: 10px; }
+  .encounter-work-option.is-selected::after { top: 4px; right: 4px; width: 16px; height: 16px; font-size: 9px; }
+  .encounter-work-meta { align-items: flex-start; flex-direction: column; gap: 7px; }
+  .encounter-work-detail { align-self: flex-start; }
+  .encounter-btn--card { flex: 1 1 calc(50% - 5px); }
+  .encounter-preview-top { align-items: flex-start; flex-direction: column; gap: 9px; }
+  .encounter-preview-tools { width: 100%; justify-content: space-between; }
+  .encounter-preview h3 { font-size: 25px; }
+  .encounter-preview-quote { font-size: 18px; }
+  .encounter-preview-music { padding: 14px 13px 13px; }
+  .encounter-preview-music-actions button { flex: 1 1 auto; justify-content: center; }
+  #encounterCardPreview { max-height: 68vh; }
+}
+
+
+.encounter-shell { overflow: clip; }
+
+/* 桌面端预览不再被左栏拉成长条：按内容决定高度，并在滚动时保持可见 */
+@media (min-width: 901px) {
+  .encounter-shell { align-items: start; }
+  .encounter-preview {
+    position: sticky;
+    top: 92px;
+    align-self: start;
+  }
+  .encounter-preview-main {
+    flex: 0 0 auto;
+    min-height: 390px;
+    max-height: 560px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(217, 177, 138, 0.36) transparent;
+  }
+  .encounter-preview-main::-webkit-scrollbar { width: 5px; }
+  .encounter-preview-main::-webkit-scrollbar-thumb { border-radius: 999px; background: rgba(217, 177, 138, 0.34); }
+}
+@media (max-width: 900px) {
+  .encounter-shell { align-items: stretch; }
+  .encounter-preview {
+    position: relative;
+    top: auto;
+    align-self: stretch;
+  }
+}
+
   </style>
   <meta name="description" content="刘柏辛音乐作品介绍与互动档案，电脑端离线单文件网页。">
-  <!-- 单文件离线电脑版：全部样式、脚本、封面与字体均已内嵌 -->
 
   <link rel="canonical" href="https://groupies7.github.io/lexie-liu-album-archive/">
   <meta name="theme-color" content="#100e0d">
@@ -1373,6 +2387,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outlin
       <div class="nav-links">
         <a href="#home">首页</a>
         <a href="#artist">歌手简介</a>
+        <a href="#encounter">相遇手记</a>
         <a href="#works">专辑信息</a>
         <a href="#footer">版权信息</a>
       </div>
@@ -1434,6 +2449,141 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outlin
       </aside>
     </section>
 
+    <section class="encounter" id="encounter" aria-labelledby="encounterTitle">
+      <div class="encounter-heading">
+        <div>
+          <p class="eyebrow">ENCOUNTER NOTE · 私人手记</p>
+          <h2 id="encounterTitle">我与刘柏辛的相遇</h2>
+        </div>
+        <p>从第一次点开播放键，到某句歌词恰好落在心上——把那一刻写下来。手记只保存在你的浏览器里，不会上传到网络。</p>
+      </div>
+
+      <div class="encounter-shell">
+        <form class="encounter-editor" id="encounterForm" novalidate>
+          <div class="encounter-editor-head">
+            <span class="encounter-step" aria-hidden="true">01</span>
+            <div>
+              <h3>写下你的那一页</h3>
+              <p>不需要完整的起承转合，只写一个你仍记得的瞬间。</p>
+            </div>
+          </div>
+
+          <div class="encounter-fields">
+            <label class="encounter-field encounter-field--wide" for="encounterTitleInput">
+              <span class="encounter-field-label">手记题目 <small>选填</small></span>
+              <input id="encounterTitleInput" name="encounterTitle" type="text" maxlength="30" placeholder="例如：在《Manta》里第一次认出自己" autocomplete="off">
+            </label>
+
+            <label class="encounter-field" for="encounterAuthorInput">
+              <span class="encounter-field-label">你的称呼 <small>选填</small></span>
+              <input id="encounterAuthorInput" name="encounterAuthor" type="text" maxlength="20" placeholder="怎么称呼你" autocomplete="off">
+            </label>
+
+            <label class="encounter-field" for="encounterWhenInput">
+              <span class="encounter-field-label">相遇在 <small>选填</small></span>
+              <input id="encounterWhenInput" name="encounterWhen" type="text" maxlength="24" placeholder="某年某月，或某个瞬间" autocomplete="off">
+            </label>
+
+            <fieldset class="encounter-field encounter-work-field encounter-field--wide">
+              <legend class="encounter-field-label">因哪张作品相遇 <small>选填</small></legend>
+              <select id="encounterWorkInput" name="encounterWork" class="encounter-work-native" aria-hidden="true" tabindex="-1">
+                <option value="">先留空，或还未选定</option>
+                <option value="2029">《2029》</option>
+                <option value="2030">《2030》</option>
+                <option value="无限意识">《无限意识》</option>
+                <option value="上线了">《上线了》</option>
+                <option value="幸福星">《幸福星》</option>
+                <option value="Teenage Ramble">《Teenage Ramble》</option>
+              </select>
+              <div class="encounter-work-grid" id="encounterWorkPicker" role="group" aria-label="选择与您相遇的作品"></div>
+              <div class="encounter-work-meta">
+                <span class="encounter-field-hint" id="encounterCoverHint">点选封面后，右侧手记会直接显示该作品画面，并联动专辑信息。</span>
+                <button class="encounter-work-detail" id="encounterWorkDetailBtn" type="button" disabled>查看专辑详情 ↗</button>
+              </div>
+            </fieldset>
+
+            <div class="encounter-story-field">
+              <div class="encounter-story-head">
+                <label for="encounterStoryInput">相遇正文 <small>必填</small></label>
+                <span id="encounterCharCount" aria-live="polite">0 / 500</span>
+              </div>
+              <textarea id="encounterStoryInput" name="encounterStory" rows="8" maxlength="500" aria-describedby="encounterCharCount encounterStatus" placeholder="比如：第一次听见《Manta》，是在一个不想说话的夜晚……"></textarea>
+            </div>
+
+            <div class="encounter-prompts" aria-label="手记灵感开头">
+              <span>不知道从哪写起？</span>
+              <div>
+                <button class="encounter-prompt" type="button" data-prompt="第一次听见刘柏辛，是在……">第一次听见</button>
+                <button class="encounter-prompt" type="button" data-prompt="那段时间，我正……">那时的我</button>
+                <button class="encounter-prompt" type="button" data-prompt="如果有一天见到她，我想说……">想对她说</button>
+              </div>
+            </div>
+
+            <label class="encounter-field encounter-field--wide encounter-quote-field" for="encounterQuoteInput">
+              <span class="encounter-field-label">最想对她说的一句话 <small>选填 · 80 字内</small></span>
+              <input id="encounterQuoteInput" name="encounterQuote" type="text" maxlength="80" placeholder="例如：谢谢你，让我在音乐里更自由地做自己。" autocomplete="off">
+            </label>
+
+            <fieldset class="encounter-mood-field encounter-field--wide">
+              <legend class="encounter-field-label">此刻的心情 <small>最多选 3 个</small></legend>
+              <div class="encounter-mood-list" id="encounterMoodList">
+                <button class="encounter-mood" type="button" data-mood="治愈" aria-pressed="false">治愈</button>
+                <button class="encounter-mood" type="button" data-mood="共鸣" aria-pressed="false">共鸣</button>
+                <button class="encounter-mood" type="button" data-mood="自由" aria-pressed="false">自由</button>
+                <button class="encounter-mood" type="button" data-mood="勇敢" aria-pressed="false">勇敢</button>
+                <button class="encounter-mood" type="button" data-mood="梦幻" aria-pressed="false">梦幻</button>
+                <button class="encounter-mood" type="button" data-mood="期待" aria-pressed="false">期待</button>
+              </div>
+            </fieldset>
+          </div>
+
+          <div class="encounter-actions">
+            <button class="encounter-btn encounter-btn--primary" id="encounterSaveBtn" type="submit">保存这段相遇</button>
+            <button class="encounter-btn encounter-btn--card" id="encounterCardBtn" type="button">生成相遇卡片</button>
+            <button class="encounter-btn encounter-btn--secondary" id="encounterCopyBtn" type="button">复制文字</button>
+            <button class="encounter-btn encounter-btn--clear" id="encounterClearBtn" type="button">清空重写</button>
+          </div>
+          <p class="encounter-status" id="encounterStatus" role="status" aria-live="polite">手记只保存在当前浏览器，不会上传到网络。</p>
+        </form>
+
+        <aside class="encounter-preview" aria-label="相遇手记实时预览，选择作品后背景会切换为对应专辑封面">
+          <div class="encounter-preview-top">
+            <span>ENCOUNTER NOTE · 001</span>
+            <div class="encounter-preview-tools">
+              <div class="encounter-mode-switch" role="group" aria-label="预览背景模式">
+                <button class="encounter-mode-button is-active" type="button" data-encounter-mode="cover" aria-pressed="true" title="直接显示封面原图">原图</button>
+                <button class="encounter-mode-button" type="button" data-encounter-mode="reading" aria-pressed="false" title="增加局部遮罩，提升文字可读性">阅读</button>
+              </div>
+              <span class="encounter-preview-state" id="encounterPreviewState">等待落笔</span>
+            </div>
+          </div>
+          <div class="encounter-preview-main">
+            <p class="encounter-preview-work" id="encounterPreviewWork">尚未选定作品</p>
+            <h3 id="encounterPreviewTitle">我与刘柏辛的相遇</h3>
+            <div class="encounter-preview-moods" id="encounterPreviewMoods" hidden></div>
+            <blockquote class="encounter-preview-quote" id="encounterPreviewQuote" hidden></blockquote>
+            <p class="encounter-preview-body is-placeholder" id="encounterPreviewBody">第一次听见她的那一刻，世界好像悄悄换了一种频率。</p>
+          </div>
+          <section class="encounter-preview-music" id="encounterPreviewMusic" aria-label="所选作品音乐信息" hidden>
+            <div class="encounter-preview-music-head">
+              <span>ALBUM LINK</span>
+              <span id="encounterPreviewMusicMeta"></span>
+            </div>
+            <p class="encounter-preview-music-concept" id="encounterPreviewMusicConcept"></p>
+            <p class="encounter-preview-music-tracks"><span>代表曲目</span><strong id="encounterPreviewMusicTracks"></strong></p>
+            <div class="encounter-preview-music-actions">
+              <button id="encounterPreviewDetailBtn" type="button">查看专辑详情</button>
+              <button id="encounterPreviewListenBtn" type="button">去听这张专辑 ↗</button>
+            </div>
+          </section>
+          <footer class="encounter-preview-foot">
+            <span id="encounterPreviewAuthor">—— 一位听歌的人</span>
+            <span id="encounterPreviewWhen">写于此刻</span>
+          </footer>
+        </aside>
+      </div>
+    </section>
+
     <section class="works" id="works">
       <div class="heading">
         <p class="eyebrow">CHAPTERS 01—06</p>
@@ -1487,12 +2637,16 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outlin
       <div class="compare-view" id="compareView" hidden>
         <div class="compare-controls">
           <div class="pk-status">
-            <span id="compareRound">MATCH 1 / 5</span>
-            <strong id="compareStatusText">选择本轮的获胜专辑</strong>
+            <span id="compareRound">TOURNAMENT DRAW</span>
+            <strong id="compareStatusText" aria-live="polite">随机抽签，五场对决，选出你的唯一冠军</strong>
             <div class="pk-progress" aria-hidden="true"><i id="compareProgress"></i></div>
           </div>
-          <button id="restartCompare" type="button">重新开始 PK</button>
+          <div class="pk-control-actions">
+            <button id="undoCompare" type="button" hidden>撤回上一票</button>
+            <button id="restartCompare" type="button">重新抽签</button>
+          </div>
         </div>
+        <div class="pk-bracket" id="pkBracket" aria-label="本届专辑 PK 签表"></div>
         <div class="compare-stage" id="compareStage"></div>
         <div class="compare-summary" id="compareSummary"></div>
       </div>
@@ -1710,6 +2864,21 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outlin
       </div>
       <div class="poster-actions">
         <button id="downloadPoster" type="button">下载海报</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog class="poster-dialog encounter-card-dialog" id="encounterCardDialog" aria-labelledby="encounterCardDialogTitle">
+    <button class="close" id="closeEncounterCardDialog" type="button" aria-label="关闭相遇卡片">×</button>
+    <div class="poster-dialog-content">
+      <p class="eyebrow">ENCOUNTER CARD</p>
+      <h2 id="encounterCardDialogTitle">相遇卡片</h2>
+      <p class="poster-status" id="encounterCardStatus" aria-live="polite"></p>
+      <div class="poster-preview-wrap">
+        <img id="encounterCardPreview" alt="相遇卡片预览">
+      </div>
+      <div class="poster-actions">
+        <button id="downloadEncounterCard" type="button" disabled>下载相遇卡片</button>
       </div>
     </div>
   </dialog>
@@ -1966,7 +3135,8 @@ var works = [
       "然后是心动线，《Bad dream》拾起了一点以前的trap，写下来的时候你能明显感受到刘柏辛的情绪低落；《RRR》则是公路狂飙的潇洒，合成器的上升就是速度加快；《夕阳恋歌》是最甜的告别，最后一段不再克制而加快的心跳鼓点，真正的做到了“躺在你身边 怎么睡得着”的具象化情绪。\n\n《香缇颂》不用过多修饰了，因为“Now we're here for the light”一出现的那一刻，我已经感动的说不出话来，放在最后的浪漫。",
       "《幸福星》的故事好像就这么结束，但是在我的脑海里，那个体育明星，那个水晶鞋女孩，那个唱着“At least we make it fun\"的超级恶棍，打坐冥想的上班族，拥有魔法力量的天使，低声隐语的恶魔，吟诵经典的女神，敲响净化钟声的仪式者，做着噩梦的失恋者，开敞篷车迎接上风的酷女孩，躺在心爱的人身边的心跳少女，到最后，手里捧着光的神明，始终挥之不去。",
       "《幸福星》是有缺陷的，概念过于宏大而并未完全贯穿实现，因为很多原因而做出了妥协，但编曲的天马行空和理念上的异想天开一直是这张专辑可以被反复拿来称赞的原因。正因为我们失去了太多真诚的表达，在如今这个主流乐坛真诚声音式微的年代，保持一颗真诚的，毫无任何修饰过的清澈心灵是如此的不易。我们见过了太多把自己摆在高位的神婆歌手，但不曾想过，在这条道路上前进的《幸福星》里的刘柏辛，是最纯粹的不需要装神弄鬼却让人心服口服的那个人。",
-      "《幸福星》的故事在音乐走向尽头，但在生活中不会，我希望一年后五年后十年后看到这段文字，我还能保持我现在的心态，而刘柏辛，依然是那个真诚表达的刘柏辛。\n\n“接下来要去哪里？我还没有头绪。我只知道世界是无限的，而我是自由的。我将永远自由。”\n—刘柏辛\n\n—— groupies"
+      "《幸福星》的故事在音乐走向尽头，但在生活中不会，我希望一年后五年后十年后看到这段文字，我还能保持我现在的心态，而刘柏辛，依然是那个真诚表达的刘柏辛。\n\n“接下来要去哪里？我还没有头绪。我只知道世界是无限的，而我是自由的。我将永远自由。”\n—刘柏辛\n\n—— groupies",
+      "（以下陈列，该专获奖以及提名情况）：\n1. 第1届浪潮音乐大赏：最佳电子专辑《幸福星》（获奖）\n2. 第1届浪潮音乐大赏：最佳电子歌曲《3.14159》（获奖，《幸福星》收录曲）\n3. 第1届浪潮音乐大赏提名：最佳女歌手奖（《幸福星》）\n4. 第1届浪潮音乐大赏提名：最佳专辑制作奖（刘柏辛、火星电台、Sebastien Najand《幸福星》）\n5. 第1届浪潮音乐大赏提名：最佳录音工程专辑奖（《幸福星》）\n6. 第1届浪潮音乐大赏提名：最佳音乐录影带奖（《爱无限》，《幸福星》收录曲）\n7. 第34届金曲奖提名：最佳华语女歌手奖（刘柏辛《幸福星》）"
     ],
     // 关键词：显示在卡片标签与专辑絮语弹窗中
     tags: ["流行", "自我探讨", "多邻国"],
@@ -2090,6 +3260,8 @@ var STORAGE_KEY = "six-signals-favorites",
     compareRound = document.getElementById("compareRound"),
     compareStatusText = document.getElementById("compareStatusText"),
     compareProgress = document.getElementById("compareProgress"),
+    pkBracket = document.getElementById("pkBracket"),
+    undoCompare = document.getElementById("undoCompare"),
     restartCompare = document.getElementById("restartCompare"),
     ratingsView = document.getElementById("ratingsView"),
     ratingsAverage = document.getElementById("ratingsAverage"),
@@ -2122,13 +3294,27 @@ var STORAGE_KEY = "six-signals-favorites",
     reviewSummaryLine = document.getElementById("reviewSummaryLine"),
     dialogReview = document.getElementById("dialogReview");
 
+var PK_STORAGE_KEY = "six-signals-pk-tournament-v2";
+var PK_ROUND_INFO = {
+  qf: { short: "首轮", en: "QUARTERFINAL", prompt: "第一耳直觉：哪张更让你想点开？", weight: 1, action: "选它晋级" },
+  sf: { short: "半决赛", en: "SEMIFINAL", prompt: "耐听测试：今晚只能循环一张，你选谁？", weight: 2, action: "送它进决赛" },
+  final: { short: "决赛", en: "FINAL", prompt: "终局审判：哪张最像你心里的刘柏辛？", weight: 3, action: "确认本届冠军" }
+};
+var PK_MATCH_DEFS = [
+  { id: "qf1", round: "qf" },
+  { id: "qf2", round: "qf" },
+  { id: "sf1", round: "sf" },
+  { id: "sf2", round: "sf" },
+  { id: "final", round: "final" }
+];
+
 var currentFilter = "all",
     favorites = loadFavorites(),
     storyPages = [],
     storyPageIndex = 0,
     activeWork = null,
     currentView = "grid",
-    compareSelection = loadCompareSelection(),
+    pkTournament = loadPkTournament(),
     timelineExpandedWorkId = null,
     timelineScrollTicking = false,
     timelineJumpYear = null,
@@ -2507,7 +3693,7 @@ function createPosterBlob(work, coverImage, mode) {
     context.fillStyle = work.color || "#d9b18a";
     context.font = "700 22px ui-monospace, monospace";
     context.textBaseline = "alphabetic";
-    context.fillText(posterMode === "winner" ? "LEXIE LIU · PK WINNER" : "LEXIE LIU · FAVORITE ALBUM", 92, 105);
+    context.fillText(posterMode === "winner" ? "LEXIE LIU · PK CHAMPION" : "LEXIE LIU · FAVORITE ALBUM", 92, 105);
 
     context.save();
     drawRoundedRect(context, 160, 150, 760, 760, 32);
@@ -2532,7 +3718,7 @@ function createPosterBlob(work, coverImage, mode) {
 
     context.fillStyle = work.color || "#d9b18a";
     context.font = '700 23px ui-monospace, monospace';
-    context.fillText(posterMode === "winner" ? "本轮 PK 胜者" : "已收藏 " + favorites.length + " 张专辑", 94, metaY);
+    context.fillText(posterMode === "winner" ? getPkChampionPosterMeta() : "已收藏 " + favorites.length + " 张专辑", 94, metaY);
 
     context.strokeStyle = "rgba(244, 237, 229, 0.16)";
     context.beginPath();
@@ -2566,8 +3752,8 @@ function generateFavoritePoster(work, winnerMode) {
 
   posterDialog.style.setProperty("--scroll-accent", work.color || "var(--accent)");
   posterDialog.showModal();
-  posterDialogTitle.textContent = posterMode === "winner" ? "PK 获胜海报" : "收藏海报";
-  posterStatus.textContent = posterMode === "winner" ? "正在生成获胜海报…" : "正在生成海报…";
+  posterDialogTitle.textContent = posterMode === "winner" ? "PK 冠军海报" : "收藏海报";
+  posterStatus.textContent = posterMode === "winner" ? "正在生成冠军海报…" : "正在生成海报…";
   posterPreview.removeAttribute("src");
   downloadPoster.disabled = true;
   currentPosterBlob = null;
@@ -2577,10 +3763,10 @@ function generateFavoritePoster(work, winnerMode) {
   }).then(function (blob) {
     if (currentPosterUrl) URL.revokeObjectURL(currentPosterUrl);
     currentPosterBlob = blob;
-    currentPosterFileName = "刘柏辛-" + work.slug + (posterMode === "winner" ? "-PK获胜海报.png" : "-收藏海报.png");
+    currentPosterFileName = "刘柏辛-" + work.slug + (posterMode === "winner" ? "-PK冠军海报.png" : "-收藏海报.png");
     currentPosterUrl = URL.createObjectURL(blob);
     posterPreview.src = currentPosterUrl;
-    posterStatus.textContent = posterMode === "winner" ? "获胜海报已生成，可以下载保存。" : "海报已生成，可以下载保存。";
+    posterStatus.textContent = posterMode === "winner" ? "冠军海报已生成，可以下载保存。" : "海报已生成，可以下载保存。";
     downloadPoster.disabled = false;
   }).catch(function (error) {
     console.error(error);
@@ -2791,70 +3977,329 @@ function renderStats() {
   statRange.textContent = range.start + "—" + range.end;
 }
 
-function loadCompareSelection() {
-  var saved = {}, champion, challengerIndex, matchNumber;
-  try { saved = JSON.parse(localStorage.getItem("six-signals-compare") || "{}"); } catch (error) { saved = {}; }
-  champion = saved.championId ? findWork(saved.championId) : null;
-  challengerIndex = Number.isInteger(saved.challengerIndex) ? saved.challengerIndex : 1;
-  matchNumber = Number.isInteger(saved.matchNumber) ? saved.matchNumber : 1;
-  if (challengerIndex < 1 || challengerIndex > works.length) challengerIndex = 1;
-  if (matchNumber < 1 || matchNumber > Math.max(1, works.length - 1)) matchNumber = Math.min(challengerIndex, works.length - 1);
-  return { championId: champion ? champion.id : null, challengerIndex: challengerIndex, matchNumber: matchNumber };
-}
-function saveCompareSelection() {
-  try { localStorage.setItem("six-signals-compare", JSON.stringify(compareSelection)); } catch (error) { console.warn("对比状态保存失败", error); }
+function shufflePkSeeds() {
+  var seeds = works.map(function (work) { return work.id; }), i, j, temp;
+  for (i = seeds.length - 1; i > 0; i--) {
+    j = Math.floor(Math.random() * (i + 1));
+    temp = seeds[i];
+    seeds[i] = seeds[j];
+    seeds[j] = temp;
+  }
+  return seeds;
 }
 
-function buildCompareCard(work, showPick) {
-  var pickButton = showPick ? '<button class="pk-win-button" type="button" data-pk-winner="' + work.id + '">选择《' + work.title + '》获胜</button>' : '';
+function createPkTournament() {
+  return { version: 2, seeds: shufflePkSeeds(), winners: [] };
+}
+
+function normalizePkSeeds(raw) {
+  var seeds = [], seen = [], i, id;
+  if (!Array.isArray(raw) || raw.length !== works.length) return shufflePkSeeds();
+  for (i = 0; i < raw.length; i++) {
+    id = raw[i];
+    if (!findWork(id) || seen.indexOf(id) !== -1) return shufflePkSeeds();
+    seen.push(id);
+    seeds.push(id);
+  }
+  return seeds;
+}
+
+function getPkMatchParticipants(seeds, winners, index) {
+  var left, right, leftNote = "", rightNote = "";
+  if (index === 0) {
+    left = findWork(seeds[0]); right = findWork(seeds[1]);
+  } else if (index === 1) {
+    left = findWork(seeds[2]); right = findWork(seeds[3]);
+  } else if (index === 2) {
+    left = findWork(seeds[4]); leftNote = "签表轮空";
+    right = winners[0] ? findWork(winners[0]) : null;
+    rightNote = right ? "QF1 胜者" : "等待 QF1 胜者";
+  } else if (index === 3) {
+    left = findWork(seeds[5]); leftNote = "签表轮空";
+    right = winners[1] ? findWork(winners[1]) : null;
+    rightNote = right ? "QF2 胜者" : "等待 QF2 胜者";
+  } else {
+    left = winners[2] ? findWork(winners[2]) : null;
+    right = winners[3] ? findWork(winners[3]) : null;
+    leftNote = left ? "SF1 胜者" : "等待 SF1 胜者";
+    rightNote = right ? "SF2 胜者" : "等待 SF2 胜者";
+  }
+  return { left: left || null, right: right || null, leftNote: leftNote, rightNote: rightNote };
+}
+
+function buildPkMatches(tournament) {
+  return PK_MATCH_DEFS.map(function (definition, index) {
+    var participants = getPkMatchParticipants(tournament.seeds, tournament.winners, index);
+    return {
+      id: definition.id,
+      index: index,
+      round: definition.round,
+      left: participants.left,
+      right: participants.right,
+      leftNote: participants.leftNote,
+      rightNote: participants.rightNote,
+      winnerId: tournament.winners[index] || null
+    };
+  });
+}
+
+function loadPkTournament() {
+  var saved = null, seeds, winners = [], i, participants, winnerId;
+  try { saved = JSON.parse(localStorage.getItem(PK_STORAGE_KEY) || "null"); } catch (error) { saved = null; }
+  if (!saved || saved.version !== 2) return createPkTournament();
+  seeds = normalizePkSeeds(saved.seeds);
+  if (!Array.isArray(saved.winners)) saved.winners = [];
+  for (i = 0; i < PK_MATCH_DEFS.length; i++) {
+    participants = getPkMatchParticipants(seeds, winners, i);
+    winnerId = saved.winners[i];
+    if (!participants.left || !participants.right || (winnerId !== participants.left.id && winnerId !== participants.right.id)) break;
+    winners.push(winnerId);
+  }
+  return { version: 2, seeds: seeds, winners: winners };
+}
+
+function savePkTournament() {
+  try {
+    localStorage.setItem(PK_STORAGE_KEY, JSON.stringify(pkTournament));
+  } catch (error) {
+    console.warn("PK 状态保存失败", error);
+  }
+}
+
+function getPkCurrentMatch() {
+  var matches = buildPkMatches(pkTournament), i;
+  for (i = 0; i < matches.length; i++) {
+    if (!matches[i].winnerId) return matches[i];
+  }
+  return null;
+}
+
+function formatPkGap(left, right) {
+  var leftDate = new Date(left.date.replace(/\./g, "-")),
+      rightDate = new Date(right.date.replace(/\./g, "-")),
+      gapDays = Math.abs(rightDate - leftDate) / 86400000;
+  if (gapDays < 31) return Math.round(gapDays) + " 天";
+  if (gapDays < 365) return Math.round(gapDays / 30) + " 个月";
+  return (gapDays / 365.25).toFixed(1).replace(".0", "") + " 年";
+}
+
+function buildPkBracketSlot(work, state, note) {
+  var classes = "pk-bracket-slot", isBye = note === "签表轮空", detail = "";
+  if (!work) return '<div class="pk-bracket-slot is-pending"><i></i><span>' + (note || "等待上一场胜者") + '</span></div>';
+  if (state === "winner") classes += " is-winner";
+  if (state === "loser") classes += " is-loser";
+  if (isBye) classes += " is-bye";
+  if (state === "winner") detail = isBye ? "轮空晋级" : "晋级";
+  else if (state === "loser") detail = "止步";
+  else detail = note;
+  return '<div class="' + classes + '"><i style="background-image:url(\'' + work.cover + '\')"></i><strong>' + work.title + '</strong>' +
+    (detail ? '<small>' + detail + '</small>' : '') + '</div>';
+}
+
+function buildPkBracket(matches, currentIndex) {
+  var rounds = [
+        { key: "qf", label: "首轮", index: "01", matches: [0, 1], count: "2 场" },
+        { key: "sf", label: "半决赛", index: "02", matches: [2, 3], count: "2 场" },
+        { key: "final", label: "决赛", index: "03", matches: [4], count: "1 场" }
+      ],
+      html = '<div class="pk-bracket-head"><span>TOURNAMENT DRAW</span><strong>六张作品 · 五场对决 · 单败淘汰</strong></div><div class="pk-bracket-grid">',
+      r, i, match, stateClass, status, leftState, rightState, leftNote, rightNote;
+  for (r = 0; r < rounds.length; r++) {
+    html += '<section class="pk-bracket-round pk-bracket-round--' + rounds[r].key + '"><div class="pk-bracket-round-head"><span>' + rounds[r].index + '</span><strong>' + rounds[r].label + '</strong><small>' + rounds[r].count + '</small></div><div class="pk-bracket-matches">';
+    for (i = 0; i < rounds[r].matches.length; i++) {
+      match = matches[rounds[r].matches[i]];
+      stateClass = match.winnerId ? " is-done" : (match.index === currentIndex ? " is-active" : " is-pending");
+      status = match.winnerId ? "已结束" : (match.index === currentIndex ? "进行中" : "待开始");
+      leftState = match.winnerId ? (match.winnerId === (match.left && match.left.id) ? "winner" : "loser") : "";
+      rightState = match.winnerId ? (match.winnerId === (match.right && match.right.id) ? "winner" : "loser") : "";
+      leftNote = match.leftNote;
+      rightNote = match.rightNote;
+      if (leftState === "winner" && match.leftNote === "签表轮空") leftNote = "签表轮空";
+      if (rightState === "winner" && match.rightNote === "签表轮空") rightNote = "签表轮空";
+      html += '<div class="pk-bracket-match' + stateClass + '"' + (match.index === currentIndex ? ' aria-current="step"' : '') + '>' +
+        '<div class="pk-bracket-match-head"><em>' + PK_MATCH_DEFS[match.index].id.toUpperCase() + '</em><small>' + status + '</small></div>' +
+        buildPkBracketSlot(match.left, leftState, leftNote) + buildPkBracketSlot(match.right, rightState, rightNote) + '</div>';
+    }
+    html += '</div></section>';
+  }
+  return html + '</div>';
+}
+
+function getPkSeatLabel(match, side) {
+  if (match.round === "final") return side === "left" ? "决赛席位 A" : "决赛席位 B";
+  if (match.index === 2) return side === "left" ? "签表轮空" : "QF1 胜者";
+  if (match.index === 3) return side === "left" ? "签表轮空" : "QF2 胜者";
+  return side === "left" ? "签位 A" : "签位 B";
+}
+
+function buildCompareCard(work, roundKey, seatLabel, isBye) {
+  var info = PK_ROUND_INFO[roundKey],
+      trackCount = work.tracks.length < 10 ? "0" + work.tracks.length : String(work.tracks.length),
+      tracksHtml = work.tracks.slice(0, 3).map(function (track) { return '<li>' + track + '</li>'; }).join(""),
+      ariaAction = roundKey === "final" ? "确认《" + work.title + "》为冠军" : info.action + "《" + work.title + "》";
   return '<article class="compare-card" style="--compare-color:' + work.color + '; --compare-cover:url(' + work.cover + '); --compare-position:' + (work.coverPosition || "center") + ';">' +
-    '<div class="compare-cover"><span>CHAPTER ' + work.chapter + '</span><strong>' + work.title + '</strong></div>' +
-    '<div class="compare-body"><div class="compare-meta"><time datetime="' + work.date.replace(/\./g, '-') + '">' + work.date + '</time><span>' + work.typeText + '</span></div>' +
-    '<h3>' + work.title + '</h3><p>' + work.concept + '</p><div class="compare-tags">' + buildItemsHtml(work.tags, 'span') + '</div>' +
-    '<ul class="compare-tracks">' + buildItemsHtml(work.tracks, 'li') + '</ul>' + pickButton + '</div></article>';
+    '<div class="compare-cover"><div class="compare-cover-top"><span>' + seatLabel + '</span><small>' + (isBye ? "签表轮空" : "CHAPTER " + work.chapter) + '</small></div><strong>' + work.title + '</strong></div>' +
+    '<div class="compare-body"><div class="compare-meta"><time datetime="' + work.date.replace(/\./g, "-") + '">' + work.date + '</time><span>' + work.typeText + '</span></div>' +
+    '<div class="compare-title-row"><h3>' + work.title + '</h3><button class="compare-detail-button" type="button" data-pk-detail="' + work.id + '">专辑档案 ↗</button></div>' +
+    '<p>' + work.concept + '</p><div class="compare-tags">' + buildItemsHtml(work.tags, "span") + '</div>' +
+    '<div class="compare-tracks-label"><span>值得先听</span><span>' + trackCount + ' TRACKS</span></div>' +
+    '<ul class="compare-tracks">' + tracksHtml + '</ul>' +
+    '<div class="compare-card-actions"><button class="pk-win-button" type="button" data-pk-winner="' + work.id + '" aria-label="' + ariaAction + '"><span>' + info.action + '</span><span aria-hidden="true">→</span></button>' +
+    '<button class="pk-listen-button" type="button" data-pk-listen="' + work.id + '">试听平台</button></div></div></article>';
 }
 
-function getCurrentPkPair() {
-  var left = compareSelection.championId ? findWork(compareSelection.championId) : works[0];
-  var right = works[compareSelection.challengerIndex];
-  if (!right || !left || left.id === right.id) return null;
-  return { left: left, right: right };
+function buildPkRoundSummary(match) {
+  var typeText, items = [];
+  if (!match.left || !match.right) return "";
+  typeText = match.left.type === match.right.type ? "同为" + match.left.typeText + "对决" : match.left.typeText + " 对 " + match.right.typeText;
+  items.push('<span>对局 <strong>' + PK_MATCH_DEFS[match.index].id.toUpperCase() + '</strong></span>');
+  items.push('<span>' + typeText + '</span>');
+  items.push('<span>发行间隔 <strong>' + formatPkGap(match.left, match.right) + '</strong></span>');
+  if (match.leftNote === "签表轮空" || match.rightNote === "签表轮空") {
+    items.push('<span><strong>签表轮空</strong>直接进入半决赛</span>');
+  }
+  return items.join("");
+}
+
+function getPkWinnerRecords(matches) {
+  var records = [], i, match, winner, loser, info;
+  for (i = 0; i < matches.length; i++) {
+    match = matches[i];
+    if (!match.winnerId || !match.left || !match.right) continue;
+    winner = findWork(match.winnerId);
+    loser = match.left.id === match.winnerId ? match.right : match.left;
+    info = PK_ROUND_INFO[match.round];
+    if (!winner || !loser) continue;
+    records.push({
+      index: match.index,
+      code: PK_MATCH_DEFS[match.index].id.toUpperCase(),
+      round: match.round,
+      roundInfo: info,
+      winner: winner,
+      loser: loser
+    });
+  }
+  return records;
+}
+
+function buildPkListenCard(work) {
+  var albumInfo = work.albumInfo || {},
+      tracks = work.tracks || [],
+      tracksHtml = "",
+      i, trackNumber, cleanedTrack;
+  for (i = 0; i < tracks.length; i++) {
+    cleanedTrack = String(tracks[i] || "").trim();
+    if (!cleanedTrack) continue;
+    trackNumber = i + 1 < 10 ? "0" + (i + 1) : String(i + 1);
+    tracksHtml += '<li><span>' + trackNumber + '</span><strong>' + cleanedTrack + '</strong></li>';
+  }
+  if (!tracksHtml) tracksHtml = '<li><span>01</span><strong>从整张作品开始</strong></li>';
+  return '<section class="pk-listen-card"><div class="pk-panel-head"><span>CHAMPION LISTENING CARD</span><strong>把冠军加入歌单</strong></div>' +
+    '<p class="pk-listen-lead">先从《' + work.title + '》的代表曲目开始听，再决定要不要从头循环整张作品。</p>' +
+    '<ol class="pk-champion-tracks">' + tracksHtml + '</ol>' +
+    '<div class="pk-champion-meta">' +
+      '<div><span>发行公司</span><strong>' + (albumInfo.label || "待补充") + '</strong></div>' +
+      '<div><span>曲目数量</span><strong>' + (albumInfo.trackCount ? albumInfo.trackCount + " 首" : "—") + '</strong></div>' +
+      '<div><span>语言</span><strong>' + (albumInfo.language || "—") + '</strong></div>' +
+    '</div>' +
+    '<div class="pk-listen-actions"><button class="pk-listen-primary" type="button" data-pk-listen="' + work.id + '">去听冠军专辑 ↗</button><button type="button" data-pk-detail="' + work.id + '">查看完整档案</button></div>' +
+  '</section>';
+}
+
+function getPkChampionPosterMeta() {
+  var matches, records, finalMatch, champion, wins = 0, i;
+  if (!pkTournament || pkTournament.winners.length < PK_MATCH_DEFS.length) return "本届 PK 冠军";
+  matches = buildPkMatches(pkTournament);
+  finalMatch = matches[4];
+  champion = finalMatch ? findWork(finalMatch.winnerId) : null;
+  if (!champion) return "本届 PK 冠军";
+  records = getPkWinnerRecords(matches);
+  for (i = 0; i < records.length; i++) {
+    if (records[i].winner.id === champion.id) wins++;
+  }
+  return "本届 PK 冠军 · " + wins + " 胜登顶";
+}
+
+function buildPkResult(matches) {
+  var records = getPkWinnerRecords(matches), finalRecord = records[records.length - 1], champion, runnerUp, championWins = 0,
+      historyHtml = "", listenHtml = "", i, record, onPath;
+  if (!finalRecord) return "";
+  champion = finalRecord.winner;
+  runnerUp = finalRecord.loser;
+  for (i = 0; i < records.length; i++) {
+    if (records[i].winner.id === champion.id) championWins++;
+  }
+  listenHtml = buildPkListenCard(champion);
+  for (i = 0; i < records.length; i++) {
+    record = records[i];
+    onPath = record.winner.id === champion.id;
+    historyHtml += '<li class="pk-history-item' + (onPath ? " is-champion-path" : "") + '"><span class="pk-history-code">' + record.code + '</span><div><strong>《' + record.winner.title + '》</strong><small>' + record.roundInfo.short + ' · 击败《' + record.loser.title + '》</small></div></li>';
+  }
+  return '<div class="pk-result">' +
+    '<section class="pk-result-hero" style="--champion-color:' + champion.color + '; --champion-cover:url(' + champion.cover + ');">' +
+      '<div class="pk-result-copy"><p class="eyebrow">YOUR ALBUM CHAMPION</p><p class="pk-result-kicker">五场取舍之后，你的答案出现</p>' +
+      '<h3>《' + champion.title + '》</h3><p>' + champion.concept + '</p>' +
+      '<div class="pk-result-facts"><span>本届 PK 冠军</span><span>' + championWins + ' 胜登顶</span><span>' + champion.date + '</span><span>' + champion.typeText + '</span><span>决赛击败《' + runnerUp.title + '》</span></div>' +
+      '<div class="pk-result-actions"><button class="pk-result-primary" type="button" data-pk-poster="' + champion.id + '">生成冠军海报</button><button type="button" data-pk-again>换签表再来</button></div></div>' +
+      '<div class="pk-result-cover" role="img" aria-label="本届冠军《' + champion.title + '》"><span>FINAL WINNER</span><strong>' + champion.title + '</strong></div>' +
+    '</section>' +
+    '<div class="pk-result-grid">' + listenHtml +
+      '<section class="pk-history-card"><div class="pk-panel-head"><span>MATCH LOG</span><strong>五场对决回顾</strong></div><ol class="pk-history-list">' + historyHtml + '</ol></section>' +
+    '</div></div>';
 }
 
 function renderCompare() {
-  var pair = getCurrentPkPair(), totalMatches = Math.max(1, works.length - 1);
-  if (!pair) {
-    var champion = findWork(compareSelection.championId) || works[0];
-    compareRound.textContent = "PK 完成";
-    compareStatusText.textContent = "最终冠军已经产生";
-    compareProgress.style.width = "100%";
-    compareStage.innerHTML = '<div class="pk-champion-wrap">' + buildCompareCard(champion, false) + '</div>';
-    compareSummary.innerHTML = '<span>最终胜者 <strong>《' + champion.title + '》</strong></span>';
-    saveCompareSelection(); return;
+  var matches = buildPkMatches(pkTournament), currentIndex = -1, total = PK_MATCH_DEFS.length,
+      completed = pkTournament.winners.length, i, match, info, leftBye, rightBye;
+  for (i = 0; i < matches.length; i++) {
+    if (!matches[i].winnerId) { currentIndex = i; break; }
   }
-  compareRound.textContent = "MATCH " + compareSelection.matchNumber + " / " + totalMatches;
-  compareStatusText.textContent = compareSelection.championId ? "当前守擂者 vs 新挑战者" : "选择本轮获胜专辑";
-  compareProgress.style.width = ((compareSelection.matchNumber - 1) / totalMatches * 100) + "%";
-  compareStage.innerHTML = buildCompareCard(pair.left, true) + '<div class="compare-vs">VS</div>' + buildCompareCard(pair.right, true);
-  var leftDate = new Date(pair.left.date.replace(/\./g, '-')), rightDate = new Date(pair.right.date.replace(/\./g, '-'));
-  var gapDays = Math.abs(rightDate - leftDate) / 86400000;
-  var gapText = gapDays < 31 ? Math.round(gapDays) + ' 天' : gapDays < 365 ? Math.round(gapDays / 30) + ' 个月' : (gapDays / 365.25).toFixed(1).replace('.0', '') + ' 年';
-  compareSummary.innerHTML = '<span>发行间隔 <strong>' + gapText + '</strong></span>';
-  saveCompareSelection();
+  savePkTournament();
+  pkBracket.innerHTML = buildPkBracket(matches, currentIndex);
+  undoCompare.hidden = completed === 0;
+  restartCompare.textContent = completed === total ? "再抽一届" : "重新抽签";
+  if (currentIndex === -1) {
+    compareRound.textContent = "FINAL · " + total + " / " + total;
+    compareStatusText.textContent = "五场取舍完成，点击「生成冠军海报」即可保存结果";
+    compareProgress.style.width = "100%";
+    compareStage.innerHTML = buildPkResult(matches);
+    compareSummary.innerHTML = "";
+    return;
+  }
+  match = matches[currentIndex];
+  info = PK_ROUND_INFO[match.round];
+  leftBye = match.leftNote === "签表轮空";
+  rightBye = match.rightNote === "签表轮空";
+  compareRound.textContent = PK_MATCH_DEFS[currentIndex].id.toUpperCase() + " · " + info.en + " · " + (currentIndex + 1) + " / " + total;
+  compareStatusText.textContent = info.prompt;
+  compareProgress.style.width = (currentIndex / total * 100) + "%";
+  compareStage.innerHTML = buildCompareCard(match.left, match.round, getPkSeatLabel(match, "left"), leftBye) +
+    '<div class="compare-vs"><span>VS</span><small>二选一</small></div>' +
+    buildCompareCard(match.right, match.round, getPkSeatLabel(match, "right"), rightBye);
+  compareSummary.innerHTML = buildPkRoundSummary(match);
 }
 
 function choosePkWinner(workId) {
-  var pair = getCurrentPkPair(); if (!pair) return;
-  if (pair.left.id !== workId && pair.right.id !== workId) return;
-  var nextChallengerIndex = compareSelection.challengerIndex + 1;
-  compareSelection = { championId: workId, challengerIndex: nextChallengerIndex, matchNumber: compareSelection.matchNumber + 1 };
+  var match = getPkCurrentMatch();
+  if (!match || !match.left || !match.right) return;
+  if (match.left.id !== workId && match.right.id !== workId) return;
+  pkTournament.winners.push(workId);
   renderCompare();
-  if (nextChallengerIndex >= works.length) generatePkWinnerPoster(findWork(workId));
 }
+
+function undoPkWinner() {
+  if (!pkTournament.winners.length) return;
+  pkTournament.winners.pop();
+  renderCompare();
+}
+
 function restartCompareTournament() {
-  compareSelection = { championId: null, challengerIndex: 1, matchNumber: 1 };
+  var completed = pkTournament.winners.length;
+  if (completed > 0 && completed < PK_MATCH_DEFS.length && !window.confirm("重新抽签会清空当前 PK 进度，确定重新开始吗？")) return;
+  pkTournament = createPkTournament();
   renderCompare();
 }
+
 function renderTimeline(list) {
   var range = getYearRange(), grouped = {}, visibleYears = [], html = '', i, year, events, work, expanded, collected, savedReview, score, rated;
 
@@ -4035,10 +5480,23 @@ for (var viewIndex = 0; viewIndex < viewButtons.length; viewIndex++) {
 }
 
 compareStage.addEventListener("click", function (event) {
-  var winnerButton = event.target.closest("[data-pk-winner]");
-  if (winnerButton) choosePkWinner(winnerButton.getAttribute("data-pk-winner"));
+  var winnerButton = event.target.closest("[data-pk-winner]"),
+      detailButton, listenButton, posterButton;
+  if (winnerButton) { choosePkWinner(winnerButton.getAttribute("data-pk-winner")); return; }
+  detailButton = event.target.closest("[data-pk-detail]");
+  if (detailButton) { openStory(detailButton.getAttribute("data-pk-detail"), true); return; }
+  listenButton = event.target.closest("[data-pk-listen]");
+  if (listenButton) { openListenDialog(listenButton.getAttribute("data-pk-listen")); return; }
+  posterButton = event.target.closest("[data-pk-poster]");
+  if (posterButton) {
+    var champion = findWork(posterButton.getAttribute("data-pk-poster"));
+    if (champion) generatePkWinnerPoster(champion);
+    return;
+  }
+  if (event.target.closest("[data-pk-again]")) restartCompareTournament();
 });
 
+undoCompare.addEventListener("click", undoPkWinner);
 restartCompare.addEventListener("click", restartCompareTournament);
 timelineView.addEventListener("click", function (event) {
   var yearButton = event.target.closest("[data-timeline-year]");
@@ -4198,6 +5656,961 @@ renderStats();
 renderWorks();
 setView("grid");
 if (!openReviewFromUrl()) openWorkFromUrl();
+
+
+/* =========================================================
+   我与刘柏辛的相遇 · 手记交互 2.0
+   ========================================================= */
+(function initEncounterNote() {
+  var STORAGE_KEY = "six-signals-encounter-note",
+      MODE_STORAGE_KEY = "six-signals-encounter-preview-mode",
+      MOOD_OPTIONS = ["治愈", "共鸣", "自由", "勇敢", "梦幻", "期待"],
+      section = document.getElementById("encounter"),
+      form = document.getElementById("encounterForm"),
+      titleInput = document.getElementById("encounterTitleInput"),
+      authorInput = document.getElementById("encounterAuthorInput"),
+      whenInput = document.getElementById("encounterWhenInput"),
+      workInput = document.getElementById("encounterWorkInput"),
+      workPicker = document.getElementById("encounterWorkPicker"),
+      workDetailBtn = document.getElementById("encounterWorkDetailBtn"),
+      storyInput = document.getElementById("encounterStoryInput"),
+      quoteInput = document.getElementById("encounterQuoteInput"),
+      charCount = document.getElementById("encounterCharCount"),
+      saveBtn = document.getElementById("encounterSaveBtn"),
+      cardBtn = document.getElementById("encounterCardBtn"),
+      copyBtn = document.getElementById("encounterCopyBtn"),
+      clearBtn = document.getElementById("encounterClearBtn"),
+      status = document.getElementById("encounterStatus"),
+      preview = document.querySelector(".encounter-preview"),
+      previewState = document.getElementById("encounterPreviewState"),
+      previewWork = document.getElementById("encounterPreviewWork"),
+      previewTitle = document.getElementById("encounterPreviewTitle"),
+      previewBody = document.getElementById("encounterPreviewBody"),
+      previewQuote = document.getElementById("encounterPreviewQuote"),
+      previewMoods = document.getElementById("encounterPreviewMoods"),
+      previewMusic = document.getElementById("encounterPreviewMusic"),
+      previewMusicMeta = document.getElementById("encounterPreviewMusicMeta"),
+      previewMusicConcept = document.getElementById("encounterPreviewMusicConcept"),
+      previewMusicTracks = document.getElementById("encounterPreviewMusicTracks"),
+      previewDetailBtn = document.getElementById("encounterPreviewDetailBtn"),
+      previewListenBtn = document.getElementById("encounterPreviewListenBtn"),
+      previewAuthor = document.getElementById("encounterPreviewAuthor"),
+      previewWhen = document.getElementById("encounterPreviewWhen"),
+      modeButtons = document.querySelectorAll("[data-encounter-mode]"),
+      promptButtons = document.querySelectorAll(".encounter-prompt"),
+      moodButtons = document.querySelectorAll(".encounter-mood"),
+      encounterCardDialog = document.getElementById("encounterCardDialog"),
+      closeEncounterCardDialog = document.getElementById("closeEncounterCardDialog"),
+      encounterCardDialogTitle = document.getElementById("encounterCardDialogTitle"),
+      encounterCardStatus = document.getElementById("encounterCardStatus"),
+      encounterCardPreview = document.getElementById("encounterCardPreview"),
+      downloadEncounterCard = document.getElementById("downloadEncounterCard");
+
+  if (!section || !form || !titleInput || !authorInput || !whenInput || !workInput || !storyInput || !quoteInput || !saveBtn || !preview || !previewBody) return;
+
+  var defaultStatus = "手记只保存在当前浏览器，不会上传到网络。",
+      savedNote = loadNote(),
+      previewMode = loadPreviewMode(),
+      workButtons = [],
+      saveButtonTimer = null,
+      copyButtonTimer = null,
+      previewPulseTimer = null,
+      currentEncounterCardBlob = null,
+      currentEncounterCardUrl = "",
+      currentEncounterCardFileName = "",
+      cardGenerationToken = 0;
+
+  function asText(value) {
+    return typeof value === "string" ? value : "";
+  }
+
+  function hasWorkOption(value) {
+    var index;
+    for (index = 0; index < workInput.options.length; index++) {
+      if (workInput.options[index].value === value) return true;
+    }
+    return false;
+  }
+
+  function getWorkLabel(value) {
+    var index;
+    if (!value) return "";
+    for (index = 0; index < workInput.options.length; index++) {
+      if (workInput.options[index].value === value) return workInput.options[index].textContent.trim();
+    }
+    return "";
+  }
+
+  function getSelectedWork() {
+    return workInput.value && typeof findWork === "function" ? findWork(workInput.value) : null;
+  }
+
+  function loadPreviewMode() {
+    try {
+      return localStorage.getItem(MODE_STORAGE_KEY) === "reading" ? "reading" : "cover";
+    } catch (error) {
+      return "cover";
+    }
+  }
+
+  function savePreviewMode() {
+    try {
+      localStorage.setItem(MODE_STORAGE_KEY, previewMode);
+    } catch (error) {
+      console.warn("预览模式保存失败", error);
+    }
+  }
+
+  function cleanMoods(value) {
+    var result = [];
+    if (!(value instanceof Array)) return result;
+    value.forEach(function (mood) {
+      mood = asText(mood);
+      if (MOOD_OPTIONS.indexOf(mood) !== -1 && result.indexOf(mood) === -1 && result.length < 3) result.push(mood);
+    });
+    return result;
+  }
+
+  function renderWorkPicker() {
+    var html;
+    if (!workPicker) return;
+    html = '<button class="encounter-work-option encounter-work-option--none is-selected" type="button" data-encounter-work="" aria-pressed="true" style="--option-accent:#d9b18a;"><span>暂不选择作品</span></button>';
+    works.forEach(function (work) {
+      html += '<button class="encounter-work-option" type="button" data-encounter-work="' + escapeReviewHtml(work.id) + '" aria-pressed="false" aria-label="选择《' + escapeReviewHtml(work.title) + '》" style="--option-accent:' + (work.coverAccent || work.color || "#d9b18a") + ';">' +
+        '<img src="' + escapeReviewHtml(work.cover) + '" alt="" decoding="async">' +
+        '<span>《' + escapeReviewHtml(work.title) + '》</span>' +
+        '</button>';
+    });
+    workPicker.innerHTML = html;
+    workButtons = workPicker.querySelectorAll(".encounter-work-option");
+  }
+
+  function syncWorkPicker() {
+    var index, button, isSelected, selected = workInput.value, work = getSelectedWork();
+    for (index = 0; index < workButtons.length; index++) {
+      button = workButtons[index];
+      isSelected = button.getAttribute("data-encounter-work") === selected;
+      button.classList.toggle("is-selected", isSelected);
+      button.setAttribute("aria-pressed", isSelected ? "true" : "false");
+    }
+    if (workDetailBtn) {
+      workDetailBtn.disabled = !work;
+      workDetailBtn.textContent = work ? "查看《" + work.title + "》详情 ↗" : "查看专辑详情 ↗";
+    }
+  }
+
+  function getSelectedMoods() {
+    var moods = [];
+    Array.prototype.forEach.call(moodButtons, function (button) {
+      if (button.getAttribute("aria-pressed") === "true") moods.push(button.getAttribute("data-mood") || "");
+    });
+    return cleanMoods(moods);
+  }
+
+  function syncMoodButtons(moods) {
+    Array.prototype.forEach.call(moodButtons, function (button) {
+      var active = moods.indexOf(button.getAttribute("data-mood") || "") !== -1;
+      button.setAttribute("aria-pressed", active ? "true" : "false");
+      button.classList.toggle("is-active", active);
+    });
+  }
+
+  function syncPreviewCover(work) {
+    if (!work || !work.cover) {
+      preview.classList.remove("has-cover");
+      preview.style.removeProperty("--encounter-cover");
+      preview.style.removeProperty("--encounter-cover-position");
+      preview.style.removeProperty("--encounter-cover-accent");
+      return;
+    }
+    preview.style.setProperty("--encounter-cover", 'url("' + work.cover.replace(/"/g, '\\"') + '")');
+    preview.style.setProperty("--encounter-cover-position", work.coverPosition || "50% 35%");
+    preview.style.setProperty("--encounter-cover-accent", work.coverAccent || work.color || "var(--accent)");
+    preview.classList.add("has-cover");
+  }
+
+  function syncPreviewMode() {
+    var hasCover = preview.classList.contains("has-cover");
+    preview.classList.toggle("is-reading-mode", hasCover && previewMode === "reading");
+    Array.prototype.forEach.call(modeButtons, function (button) {
+      var active = button.getAttribute("data-encounter-mode") === previewMode;
+      button.disabled = !hasCover;
+      button.classList.toggle("is-active", active);
+      button.setAttribute("aria-pressed", active ? "true" : "false");
+    });
+  }
+
+  function getConceptSnippet(work) {
+    var concept = asText(work && work.concept).replace(/\s+/g, " ").trim();
+    if (concept.length > 108) concept = concept.slice(0, 108).replace(/[，。；：、,.!?！？\s]+$/, "") + "…";
+    return concept || "这张作品还没有补充简介。";
+  }
+
+  function syncMusicPanel(work) {
+    var tracks;
+    if (!previewMusic) return;
+    if (!work) {
+      previewMusic.hidden = true;
+      preview.classList.remove("has-music");
+      return;
+    }
+    previewMusic.hidden = false;
+    preview.classList.add("has-music");
+    if (previewMusicMeta) previewMusicMeta.textContent = work.typeText + " · " + work.date;
+    if (previewMusicConcept) previewMusicConcept.textContent = getConceptSnippet(work);
+    tracks = work.tracks && work.tracks.length ? work.tracks.map(function (track) { return asText(track).trim(); }).join(" / ") : "代表曲目待补充";
+    if (previewMusicTracks) previewMusicTracks.textContent = tracks;
+  }
+
+  function cleanNote(note) {
+    var story, workId;
+    if (!note || typeof note !== "object") return null;
+    story = asText(note.story).replace(/\r/g, "").trim();
+    if (!story) return null;
+    workId = asText(note.workId);
+    return {
+      title: asText(note.title).trim().slice(0, 30),
+      author: asText(note.author).trim().slice(0, 20),
+      when: asText(note.when).trim().slice(0, 24),
+      workId: hasWorkOption(workId) ? workId : "",
+      quote: asText(note.quote).trim().slice(0, 80),
+      moods: cleanMoods(note.moods),
+      story: story.slice(0, 500),
+      updatedAt: asText(note.updatedAt)
+    };
+  }
+
+  function loadNote() {
+    try {
+      return cleanNote(JSON.parse(localStorage.getItem(STORAGE_KEY) || "null"));
+    } catch (error) {
+      return null;
+    }
+  }
+
+  function persistNote(note) {
+    try {
+      if (note) localStorage.setItem(STORAGE_KEY, JSON.stringify(note));
+      else localStorage.removeItem(STORAGE_KEY);
+      return true;
+    } catch (error) {
+      console.warn("相遇手记保存失败", error);
+      return false;
+    }
+  }
+
+  function readDraft() {
+    return {
+      title: titleInput.value.trim(),
+      author: authorInput.value.trim(),
+      when: whenInput.value.trim(),
+      workId: workInput.value,
+      quote: quoteInput.value.trim(),
+      moods: getSelectedMoods(),
+      story: storyInput.value.replace(/\r/g, "").trim()
+    };
+  }
+
+  function sameDraft(draft, note) {
+    return Boolean(note) &&
+      draft.title === note.title &&
+      draft.author === note.author &&
+      draft.when === note.when &&
+      draft.workId === note.workId &&
+      draft.quote === note.quote &&
+      draft.moods.join("|") === note.moods.join("|") &&
+      draft.story === note.story;
+  }
+
+  function hasAnyContent(draft) {
+    return Boolean(draft.title || draft.author || draft.when || draft.workId || draft.quote || draft.moods.length || draft.story);
+  }
+
+  function formatTime(value) {
+    var date = new Date(value), month, day, hours, minutes;
+    if (!value || isNaN(date.getTime())) return "";
+    function pad(number) { return number < 10 ? "0" + number : String(number); }
+    month = pad(date.getMonth() + 1);
+    day = pad(date.getDate());
+    hours = pad(date.getHours());
+    minutes = pad(date.getMinutes());
+    return date.getFullYear() + "." + month + "." + day + " " + hours + ":" + minutes;
+  }
+
+  function setStatus(message, tone) {
+    if (!status) return;
+    status.textContent = message;
+    if (tone) status.setAttribute("data-tone", tone);
+    else status.removeAttribute("data-tone");
+  }
+
+  function applyNote(note) {
+    titleInput.value = note ? note.title : "";
+    authorInput.value = note ? note.author : "";
+    whenInput.value = note ? note.when : "";
+    workInput.value = note && hasWorkOption(note.workId) ? note.workId : "";
+    quoteInput.value = note ? note.quote : "";
+    syncMoodButtons(note ? note.moods : []);
+    storyInput.value = note ? note.story : "";
+    storyInput.removeAttribute("aria-invalid");
+  }
+
+  function renderPreviewMoods(moods) {
+    if (!previewMoods) return;
+    previewMoods.textContent = "";
+    previewMoods.hidden = moods.length === 0;
+    moods.forEach(function (mood) {
+      var chip = document.createElement("span");
+      chip.className = "encounter-preview-mood";
+      chip.textContent = mood;
+      previewMoods.appendChild(chip);
+    });
+  }
+
+  function syncUI() {
+    var draft = readDraft(),
+        isSaved = sameDraft(draft, savedNote),
+        anyContent = hasAnyContent(draft),
+        workLabel = getWorkLabel(draft.workId),
+        selectedWork = getSelectedWork(),
+        stateText = "等待落笔",
+        stateClass = "",
+        storyLength = storyInput.value.length,
+        maxLength = storyInput.maxLength > 0 ? storyInput.maxLength : 500,
+        savedTime;
+
+    syncPreviewCover(selectedWork);
+    syncPreviewMode();
+    syncWorkPicker();
+    syncMusicPanel(selectedWork);
+    syncMoodButtons(draft.moods);
+
+    if (charCount) {
+      charCount.textContent = storyLength + " / " + maxLength;
+      charCount.classList.toggle("is-near-limit", storyLength >= maxLength * 0.9);
+    }
+
+    if (isSaved) {
+      stateText = "已保存";
+      stateClass = " is-saved";
+    } else if (anyContent) {
+      stateText = savedNote ? "有未保存修改" : "草稿预览";
+      stateClass = " is-dirty";
+    }
+    if (previewState) {
+      previewState.textContent = stateText;
+      previewState.className = "encounter-preview-state" + stateClass;
+    }
+
+    previewWork.textContent = workLabel ? "因" + workLabel + "而相遇" : "尚未选定作品";
+    previewTitle.textContent = draft.title || "我与刘柏辛的相遇";
+    renderPreviewMoods(draft.moods);
+    if (previewQuote) {
+      previewQuote.hidden = !draft.quote;
+      previewQuote.textContent = draft.quote ? "“" + draft.quote + "”" : "";
+    }
+    previewBody.textContent = draft.story || "第一次听见她的那一刻，世界好像悄悄换了一种频率。";
+    previewBody.classList.toggle("is-placeholder", !draft.story);
+    previewAuthor.textContent = draft.author ? "—— " + draft.author : "—— 一位听歌的人";
+    savedTime = savedNote ? formatTime(savedNote.updatedAt) : "";
+    if (draft.when) previewWhen.textContent = "写于 " + draft.when;
+    else if (isSaved && savedTime) previewWhen.textContent = "保存于 " + savedTime;
+    else previewWhen.textContent = "写于此刻";
+  }
+
+  function resetSaveButton() {
+    clearTimeout(saveButtonTimer);
+    saveBtn.textContent = "保存这段相遇";
+  }
+
+  function resetCopyButton() {
+    clearTimeout(copyButtonTimer);
+    copyBtn.textContent = "复制文字";
+  }
+
+  function pulsePreview() {
+    clearTimeout(previewPulseTimer);
+    preview.classList.remove("is-fresh");
+    void preview.offsetWidth;
+    preview.classList.add("is-fresh");
+    previewPulseTimer = setTimeout(function () { preview.classList.remove("is-fresh"); }, 760);
+  }
+
+  function handleDraftEdited() {
+    var draft = readDraft();
+    resetSaveButton();
+    resetCopyButton();
+    syncUI();
+    if (draft.story) storyInput.removeAttribute("aria-invalid");
+
+    if (sameDraft(draft, savedNote)) {
+      setStatus("当前内容与已保存手记一致。", "success");
+    } else if (savedNote) {
+      setStatus("有尚未保存的修改，点击“保存这段相遇”更新。", "dirty");
+    } else if (hasAnyContent(draft)) {
+      setStatus("正在书写中，保存后会写入当前浏览器。", "dirty");
+    } else {
+      setStatus(defaultStatus, "");
+    }
+  }
+
+  function handleSave(event) {
+    var draft, nextNote, savedAt;
+    event.preventDefault();
+    draft = readDraft();
+    if (!draft.story) {
+      storyInput.setAttribute("aria-invalid", "true");
+      setStatus("先写下一点属于你的相遇，再保存。", "error");
+      storyInput.focus();
+      return;
+    }
+
+    savedAt = new Date().toISOString();
+    nextNote = {
+      title: draft.title,
+      author: draft.author,
+      when: draft.when,
+      workId: draft.workId,
+      quote: draft.quote,
+      moods: draft.moods.slice(),
+      story: draft.story,
+      updatedAt: savedAt
+    };
+    if (!persistNote(nextNote)) {
+      setStatus("当前浏览器无法写入本地存储，请检查隐私或存储设置。", "error");
+      return;
+    }
+
+    savedNote = nextNote;
+    applyNote(savedNote);
+    syncUI();
+    setStatus("已保存于 " + formatTime(savedAt) + " · 仅存于当前浏览器。", "success");
+    saveBtn.textContent = "已保存 ✓";
+    clearTimeout(saveButtonTimer);
+    saveButtonTimer = setTimeout(resetSaveButton, 1800);
+    pulsePreview();
+    showToast("相遇手记已保存到当前浏览器");
+  }
+
+  function buildShareText(draft) {
+    var lines = [draft.title || "我与刘柏辛的相遇"],
+        meta = [],
+        workLabel = getWorkLabel(draft.workId);
+    if (draft.author) meta.push("—— " + draft.author);
+    if (draft.when) meta.push("相遇于 " + draft.when);
+    if (workLabel) meta.push("因" + workLabel + "而相遇");
+    if (meta.length) lines.push(meta.join(" · "));
+    if (draft.quote) lines.push("", "“" + draft.quote + "”");
+    lines.push("", draft.story);
+    if (draft.moods.length) lines.push("", "#" + draft.moods.join(" #"));
+    lines.push("", "—— 写于「刘柏辛专辑介绍」相遇手记");
+    return lines.join("\n");
+  }
+
+  function copyEncounterText() {
+    var draft = readDraft(), shareText, finish;
+    if (!draft.story) {
+      storyInput.setAttribute("aria-invalid", "true");
+      setStatus("先写下正文，再复制成文字。", "error");
+      storyInput.focus();
+      return;
+    }
+
+    shareText = buildShareText(draft);
+    finish = function (success) {
+      if (success) {
+        setStatus("文字已复制，可以粘贴到你想分享的地方了。", "success");
+        copyBtn.textContent = "已复制 ✓";
+        clearTimeout(copyButtonTimer);
+        copyButtonTimer = setTimeout(resetCopyButton, 1700);
+      } else {
+        setStatus("复制失败，请检查剪贴板权限后重试。", "error");
+      }
+    };
+
+    if (legacyCopyText(shareText, section)) {
+      finish(true);
+    } else if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(shareText).then(function () {
+        finish(true);
+      }).catch(function () {
+        finish(false);
+      });
+    } else {
+      finish(false);
+    }
+  }
+
+  function handleClear() {
+    var beforeDraft = readDraft(),
+        beforeSaved = savedNote;
+    if (!hasAnyContent(beforeDraft) && !savedNote) {
+      setStatus("现在还是空白手记，直接开始写吧。", "");
+      titleInput.focus();
+      return;
+    }
+
+    savedNote = null;
+    persistNote(null);
+    applyNote(null);
+    syncUI();
+    resetSaveButton();
+    resetCopyButton();
+    setStatus("已清空手记，可以重新写下一段相遇。", "");
+    showToast("已清空相遇手记", "撤销", function () {
+      savedNote = beforeSaved;
+      persistNote(beforeSaved);
+      applyNote(beforeDraft);
+      syncUI();
+      resetSaveButton();
+      resetCopyButton();
+      setStatus(beforeSaved ? "已撤销清空，手记已恢复。" : "已撤销清空，草稿已恢复。", beforeSaved ? "success" : "");
+      titleInput.focus();
+    });
+  }
+
+  function insertPrompt(prompt) {
+    var current = storyInput.value;
+    if (current.trim() === "") {
+      storyInput.value = prompt;
+    } else if (current.indexOf(prompt) === -1) {
+      storyInput.value = current.replace(/\s+$/, "") + "\n\n" + prompt;
+    } else {
+      setStatus("这个开头已经在手记里了，接着往下写吧。", "");
+      storyInput.focus();
+      return;
+    }
+    storyInput.focus();
+    storyInput.setSelectionRange(storyInput.value.length, storyInput.value.length);
+    handleDraftEdited();
+  }
+
+  function sanitizeEncounterFileName(value) {
+    var name = asText(value).replace(/[\\/:*?"<>|]/g, "-").replace(/\s+/g, " ").trim().slice(0, 32);
+    return name || "我的相遇";
+  }
+
+  function parseCanvasPosition(value) {
+    var parts = asText(value).trim().split(/\s+/), x = 50, y = 35;
+    if (parts.length && parts[0].indexOf("%") !== -1) x = parseFloat(parts[0]);
+    if (parts.length > 1 && parts[1].indexOf("%") !== -1) y = parseFloat(parts[1]);
+    if (!isFinite(x)) x = 50;
+    if (!isFinite(y)) y = 35;
+    return { x: Math.max(0, Math.min(100, x)) / 100, y: Math.max(0, Math.min(100, y)) / 100 };
+  }
+
+  function drawCanvasCover(context, image, x, y, width, height, position) {
+    var pos = parseCanvasPosition(position),
+        imageWidth = image.naturalWidth || image.width,
+        imageHeight = image.naturalHeight || image.height,
+        imageRatio = imageWidth / imageHeight,
+        boxRatio = width / height,
+        sourceWidth = imageWidth,
+        sourceHeight = imageHeight,
+        sourceX = 0,
+        sourceY = 0;
+    if (imageRatio > boxRatio) {
+      sourceWidth = sourceHeight * boxRatio;
+      sourceX = (imageWidth - sourceWidth) * pos.x;
+    } else {
+      sourceHeight = sourceWidth / boxRatio;
+      sourceY = (imageHeight - sourceHeight) * pos.y;
+    }
+    context.drawImage(image, sourceX, sourceY, sourceWidth, sourceHeight, x, y, width, height);
+  }
+
+  function softenCanvasLongWords(value) {
+    return asText(value).replace(/\r/g, "").replace(/([A-Za-z0-9]{18})/g, "$1\u200B");
+  }
+
+  function flattenCanvasLines(context, value, maxWidth) {
+    return wrapCanvasLines(context, value, maxWidth).map(function (line) { return line.text; });
+  }
+
+  function trimCanvasLines(lines, maxLines) {
+    var trimmed;
+    if (lines.length <= maxLines) return lines;
+    trimmed = lines.slice(0, maxLines);
+    trimmed[maxLines - 1] = trimmed[maxLines - 1].replace(/[，。；：、,.!?！？\s]+$/, "") + "……";
+    return trimmed;
+  }
+
+  function fitEncounterStoryLines(context, value, maxWidth, maxLines) {
+    var source = softenCanvasLongWords(value).replace(/\s+/g, " ").trim(),
+        limit = source.length,
+        lines = [],
+        candidate;
+    if (!source) return [];
+    while (limit > 14) {
+      candidate = limit < source.length ? source.slice(0, limit).replace(/[，。；：、,.!?！？\s]+$/, "") + "……" : source;
+      lines = flattenCanvasLines(context, candidate, maxWidth);
+      if (lines.length <= maxLines) return lines;
+      limit -= 18;
+    }
+    return trimCanvasLines(flattenCanvasLines(context, source.slice(0, 14) + "……", maxWidth), maxLines);
+  }
+
+  function createEncounterNoteCardBlob(note, work, coverImage) {
+    return new Promise(function (resolve, reject) {
+      var canvas = document.createElement("canvas"),
+          context = canvas.getContext("2d"),
+          width = 1080,
+          height = 1350,
+          accent = work ? (work.coverAccent || work.color || "#d9b18a") : "#d9b18a",
+          accentStrong = work ? (work.color || "#d9b18a") : "#d9b18a",
+          serifFont = '"Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", serif',
+          sansFont = '"Noto Sans SC", "Microsoft YaHei", sans-serif',
+          monoFont = 'ui-monospace, "SFMono-Regular", Consolas, monospace',
+          contentX = 88,
+          contentWidth = 904,
+          cursorY = 236,
+          titleText, titleSize, titleLines, shade, horizontalShade,
+          moodX, moodY, chipWidth, moodHeight = 48,
+          quoteSource, quoteLines, quoteTop, quoteHeight,
+          storyFontSize = 31, storyLineHeight = 50, availableStoryLines, storyLines,
+          footerRuleY = 1188;
+
+      canvas.width = width;
+      canvas.height = height;
+      context.textBaseline = "alphabetic";
+      context.textAlign = "left";
+
+      shade = context.createLinearGradient(0, 0, 0, height);
+      shade.addColorStop(0, "#1a1412");
+      shade.addColorStop(1, "#0d0b0a");
+      context.fillStyle = shade;
+      context.fillRect(0, 0, width, height);
+
+      if (coverImage) {
+        context.save();
+        drawCanvasCover(context, coverImage, 0, 0, width, height, work.coverPosition || "50% 35%");
+        context.restore();
+
+        shade = context.createLinearGradient(0, 0, 0, height);
+        shade.addColorStop(0, "rgba(7, 6, 5, 0.28)");
+        shade.addColorStop(0.4, "rgba(7, 6, 5, 0.56)");
+        shade.addColorStop(0.76, "rgba(7, 6, 5, 0.87)");
+        shade.addColorStop(1, "rgba(7, 6, 5, 0.97)");
+        context.fillStyle = shade;
+        context.fillRect(0, 0, width, height);
+
+        horizontalShade = context.createLinearGradient(0, 0, width, 0);
+        horizontalShade.addColorStop(0, "rgba(7, 6, 5, 0.5)");
+        horizontalShade.addColorStop(0.58, "rgba(7, 6, 5, 0.13)");
+        horizontalShade.addColorStop(1, "rgba(7, 6, 5, 0.3)");
+        context.fillStyle = horizontalShade;
+        context.fillRect(0, 0, width, height);
+      } else {
+        context.save();
+        context.globalAlpha = 0.14;
+        context.fillStyle = accentStrong;
+        context.beginPath();
+        context.arc(930, 150, 280, 0, Math.PI * 2);
+        context.fill();
+        context.globalAlpha = 0.05;
+        context.fillStyle = "#f4ede5";
+        context.font = '400 320px Georgia, "Times New Roman", serif';
+        context.fillText("LEXIE", 28, 970);
+        context.restore();
+      }
+
+      context.save();
+      context.strokeStyle = "rgba(255, 250, 245, 0.28)";
+      context.lineWidth = 2;
+      drawRoundedRect(context, 34, 34, width - 68, height - 68, 40);
+      context.stroke();
+      context.restore();
+
+      context.fillStyle = accent;
+      context.font = "700 22px " + monoFont;
+      context.fillText("LEXIE LIU · ENCOUNTER CARD", contentX, 102);
+      context.textAlign = "right";
+      context.fillStyle = "rgba(255, 250, 245, 0.8)";
+      context.fillText("PRIVATE NOTE · 001", width - contentX, 102);
+      context.textAlign = "left";
+
+      context.fillStyle = accent;
+      context.font = "600 25px " + sansFont;
+      context.fillText(work ? "因《" + work.title + "》而相遇" : "写给一场与音乐有关的相遇", contentX, 196);
+
+      titleText = softenCanvasLongWords(note.title || "我与刘柏辛的相遇");
+      titleSize = 68;
+      context.font = "500 " + titleSize + "px " + serifFont;
+      titleLines = flattenCanvasLines(context, titleText, contentWidth);
+      if (titleLines.some(function (line) { return context.measureText(line).width > contentWidth; })) {
+        titleSize = fitCanvasText(context, titleText, contentWidth, 68, 42, serifFont, "500");
+        context.font = "500 " + titleSize + "px " + serifFont;
+        titleLines = flattenCanvasLines(context, titleText, contentWidth);
+      }
+      titleLines = trimCanvasLines(titleLines, 2);
+      context.fillStyle = "#fffdf9";
+      context.font = "500 " + titleSize + "px " + serifFont;
+      titleLines.forEach(function (line, lineIndex) {
+        context.fillText(line, contentX, cursorY + titleSize + lineIndex * 88);
+      });
+      cursorY += Math.max(1, titleLines.length) * 88 + 26;
+
+      if (note.moods.length) {
+        context.font = "600 27px " + sansFont;
+        moodX = contentX;
+        moodY = cursorY;
+        note.moods.forEach(function (mood) {
+          chipWidth = context.measureText(mood).width + 44;
+          if (moodX + chipWidth > width - contentX) {
+            moodX = contentX;
+            moodY += moodHeight + 10;
+          }
+          context.save();
+          context.fillStyle = "rgba(8, 7, 6, 0.54)";
+          drawRoundedRect(context, moodX, moodY, chipWidth, moodHeight, 24);
+          context.fill();
+          context.strokeStyle = accent;
+          context.globalAlpha = 1;
+          context.lineWidth = 2;
+          drawRoundedRect(context, moodX, moodY, chipWidth, moodHeight, 24);
+          context.stroke();
+          context.restore();
+          context.fillStyle = "#fffdf9";
+          context.fillText(mood, moodX + 22, moodY + 34);
+          moodX += chipWidth + 11;
+        });
+        cursorY = moodY + moodHeight + 28;
+      }
+
+      if (note.quote) {
+        quoteTop = cursorY;
+        quoteSource = softenCanvasLongWords("“" + note.quote + "”");
+        context.font = "500 38px " + serifFont;
+        quoteLines = trimCanvasLines(flattenCanvasLines(context, quoteSource, contentWidth - 30), 3);
+        quoteHeight = Math.max(1, quoteLines.length) * 58;
+        context.fillStyle = accent;
+        drawRoundedRect(context, contentX, quoteTop + 4, 4, Math.max(44, quoteHeight - 12), 2);
+        context.fill();
+        context.fillStyle = "#fffaf5";
+        context.font = "500 38px " + serifFont;
+        quoteLines.forEach(function (line, lineIndex) {
+          context.fillText(line, contentX + 28, quoteTop + 36 + lineIndex * 58);
+        });
+        cursorY = quoteTop + quoteHeight + 22;
+      }
+
+      context.save();
+      context.strokeStyle = "rgba(255, 250, 245, 0.32)";
+      context.lineWidth = 1.5;
+      context.beginPath();
+      context.moveTo(contentX, cursorY);
+      context.lineTo(width - contentX, cursorY);
+      context.stroke();
+      context.restore();
+      cursorY += 35;
+
+      availableStoryLines = Math.floor((1132 - cursorY - storyFontSize) / storyLineHeight) + 1;
+      availableStoryLines = Math.max(3, Math.min(10, availableStoryLines));
+      context.font = "400 " + storyFontSize + "px " + serifFont;
+      storyLines = fitEncounterStoryLines(context, note.story, contentWidth, availableStoryLines);
+      context.fillStyle = "#fffaf5";
+      storyLines.forEach(function (line, lineIndex) {
+        context.fillText(line, contentX, cursorY + storyFontSize + lineIndex * storyLineHeight);
+      });
+
+      context.save();
+      context.strokeStyle = "rgba(255, 250, 245, 0.32)";
+      context.lineWidth = 1.5;
+      context.beginPath();
+      context.moveTo(contentX, footerRuleY);
+      context.lineTo(width - contentX, footerRuleY);
+      context.stroke();
+      context.restore();
+
+      context.fillStyle = "#fffdf9";
+      context.font = "500 30px " + serifFont;
+      context.fillText("—— " + (note.author || "一位听歌的人"), contentX, 1248);
+      context.textAlign = "right";
+      context.fillStyle = "rgba(255, 250, 245, 0.84)";
+      context.font = "400 22px " + sansFont;
+      context.fillText(note.when ? "相遇于 " + note.when : "写于此刻", width - contentX, 1248);
+      context.textAlign = "left";
+      context.fillStyle = "rgba(255, 250, 245, 0.64)";
+      context.font = "600 19px " + sansFont;
+      context.fillText("刘柏辛专辑介绍 · 相遇手记", contentX, 1295);
+      context.textAlign = "right";
+      context.font = "600 18px " + monoFont;
+      context.fillText("LEXIE LIU · GROUPIES", width - contentX, 1295);
+      context.textAlign = "left";
+
+      try {
+        canvas.toBlob(function (blob) {
+          if (blob) resolve(blob);
+          else reject(new Error("相遇卡片生成失败"));
+        }, "image/png");
+      } catch (error) {
+        reject(error);
+      }
+    });
+  }
+
+  function setCardBusy(busy) {
+    if (!cardBtn) return;
+    cardBtn.disabled = Boolean(busy);
+    cardBtn.textContent = busy ? "正在生成卡片…" : "生成相遇卡片";
+  }
+
+  function resetEncounterCardDialog() {
+    cardGenerationToken++;
+    if (currentEncounterCardUrl) URL.revokeObjectURL(currentEncounterCardUrl);
+    currentEncounterCardUrl = "";
+    currentEncounterCardBlob = null;
+    currentEncounterCardFileName = "";
+    if (encounterCardPreview) encounterCardPreview.removeAttribute("src");
+    if (downloadEncounterCard) downloadEncounterCard.disabled = true;
+    setCardBusy(false);
+  }
+
+  function handleGenerateCard() {
+    var draft = readDraft(), work, token, imagePromise;
+    if (!draft.story) {
+      storyInput.setAttribute("aria-invalid", "true");
+      setStatus("先写下相遇正文，再生成专属卡片。", "error");
+      storyInput.focus();
+      return;
+    }
+    if (!encounterCardDialog || !encounterCardPreview || !encounterCardStatus || !downloadEncounterCard) return;
+
+    work = draft.workId ? findWork(draft.workId) : null;
+    token = ++cardGenerationToken;
+    encounterCardDialog.style.setProperty("--scroll-accent", work ? (work.color || "var(--accent)") : "var(--accent)");
+    if (encounterCardDialogTitle) encounterCardDialogTitle.textContent = draft.title || "相遇卡片";
+    encounterCardStatus.textContent = "正在生成 1080 × 1350 相遇卡片…";
+    encounterCardPreview.removeAttribute("src");
+    downloadEncounterCard.disabled = true;
+    if (!encounterCardDialog.open) encounterCardDialog.showModal();
+    setCardBusy(true);
+
+    imagePromise = work && work.cover
+      ? loadPosterImage(work.cover).catch(function () { return null; })
+      : Promise.resolve(null);
+
+    imagePromise.then(function (image) {
+      return createEncounterNoteCardBlob(draft, work, image).then(function (blob) {
+        return { blob: blob, image: image };
+      });
+    }).then(function (result) {
+      if (token !== cardGenerationToken) return;
+      if (currentEncounterCardUrl) URL.revokeObjectURL(currentEncounterCardUrl);
+      currentEncounterCardBlob = result.blob;
+      currentEncounterCardUrl = URL.createObjectURL(result.blob);
+      currentEncounterCardFileName = "刘柏辛-相遇卡片-" + sanitizeEncounterFileName(draft.title || (work ? work.title : "我的相遇")) + ".png";
+      encounterCardPreview.src = currentEncounterCardUrl;
+      encounterCardStatus.textContent = work && result.image
+        ? "相遇卡片已生成（1080 × 1350），可以下载保存。"
+        : "未载入封面，已使用默认设计生成卡片，可以下载保存。";
+      downloadEncounterCard.disabled = false;
+      setCardBusy(false);
+    }).catch(function (error) {
+      if (token !== cardGenerationToken) return;
+      console.error(error);
+      encounterCardStatus.textContent = "相遇卡片生成失败，请稍后重试。";
+      downloadEncounterCard.disabled = true;
+      setCardBusy(false);
+    });
+  }
+
+  function downloadEncounterCardFile() {
+    var link;
+    if (!currentEncounterCardBlob || !currentEncounterCardUrl) return;
+    link = document.createElement("a");
+    link.href = currentEncounterCardUrl;
+    link.download = currentEncounterCardFileName || "刘柏辛-相遇卡片.png";
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    if (encounterCardStatus) encounterCardStatus.textContent = "已开始下载，可在浏览器下载列表中查看。";
+    showToast("相遇卡片已开始下载");
+  }
+
+  function openSelectedWorkStory() {
+    var work = getSelectedWork();
+    if (work) openStory(work.id);
+  }
+
+  function openSelectedWorkListen() {
+    var work = getSelectedWork();
+    if (work) openListenDialog(work.id);
+  }
+
+  form.addEventListener("submit", handleSave);
+  form.addEventListener("input", handleDraftEdited);
+  workInput.addEventListener("change", handleDraftEdited);
+  copyBtn.addEventListener("click", copyEncounterText);
+  clearBtn.addEventListener("click", handleClear);
+  if (cardBtn) cardBtn.addEventListener("click", handleGenerateCard);
+  if (workPicker) {
+    workPicker.addEventListener("click", function (event) {
+      var button = event.target.closest ? event.target.closest("[data-encounter-work]") : null,
+          previous = workInput.value;
+      if (!button) return;
+      workInput.value = button.getAttribute("data-encounter-work") || "";
+      handleDraftEdited();
+      if (previous !== workInput.value) pulsePreview();
+    });
+  }
+  if (workDetailBtn) workDetailBtn.addEventListener("click", openSelectedWorkStory);
+  if (previewDetailBtn) previewDetailBtn.addEventListener("click", openSelectedWorkStory);
+  if (previewListenBtn) previewListenBtn.addEventListener("click", openSelectedWorkListen);
+
+  Array.prototype.forEach.call(modeButtons, function (button) {
+    button.addEventListener("click", function () {
+      var nextMode = button.getAttribute("data-encounter-mode") === "reading" ? "reading" : "cover";
+      if (button.disabled || previewMode === nextMode) return;
+      previewMode = nextMode;
+      savePreviewMode();
+      syncPreviewMode();
+      setStatus(nextMode === "reading" ? "已切换到阅读模式：局部遮罩会提升文字可读性。" : "已切换到原图模式：封面不被遮罩覆盖。", "");
+    });
+  });
+
+  Array.prototype.forEach.call(moodButtons, function (button) {
+    button.addEventListener("click", function () {
+      var pressed = button.getAttribute("aria-pressed") === "true",
+          selected = getSelectedMoods();
+      if (!pressed && selected.length >= 3) {
+        setStatus("心情标签最多选择 3 个。", "error");
+        return;
+      }
+      button.setAttribute("aria-pressed", pressed ? "false" : "true");
+      handleDraftEdited();
+    });
+  });
+
+  storyInput.addEventListener("keydown", function (event) {
+    if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+      event.preventDefault();
+      if (form.requestSubmit) form.requestSubmit();
+      else saveBtn.click();
+    }
+  });
+
+  Array.prototype.forEach.call(promptButtons, function (button) {
+    button.addEventListener("click", function () {
+      insertPrompt(button.getAttribute("data-prompt") || "");
+    });
+  });
+
+  if (downloadEncounterCard) downloadEncounterCard.addEventListener("click", downloadEncounterCardFile);
+  if (closeEncounterCardDialog) closeEncounterCardDialog.addEventListener("click", function () { encounterCardDialog.close(); });
+  if (encounterCardDialog) {
+    encounterCardDialog.addEventListener("click", function (event) {
+      if (event.target === encounterCardDialog) encounterCardDialog.close();
+    });
+    encounterCardDialog.addEventListener("close", resetEncounterCardDialog);
+  }
+
+  renderWorkPicker();
+  applyNote(savedNote);
+  syncUI();
+  if (savedNote) setStatus("已载入保存在当前浏览器的手记。", "success");
+  else setStatus(defaultStatus, "");
+})();
 
   </script>
 </body>
