@@ -281,6 +281,7 @@ var STORAGE_KEY = "six-signals-favorites",
     CLOUD_REVIEW_URL = "https://jsonstorage.com/Fs_q4iXEC3vCDu",
     CLOUD_REVIEW_KEY = "g2siJN9nxwXNTWceZtxHQ-6GxUzPahwr",
     CLOUD_SYNC_INTERVAL = 20000,
+    ENCOUNTER_STORY_MAX = 2000,
     RATING_CROWN_SVG = '<svg viewBox="0 0 64 40" aria-hidden="true"><path d="M5 33 2.5 11l15.5 8.5L32 4l14 15.5L61.5 11 59 33H5Zm3.5-6h47l-1.4-13.2-13.6 7.4L32 9.5 23.5 21.2 9.9 13.8 8.5 27Z"/><path d="M8 35h48v4H8z"/></svg>',
     workGrid = document.getElementById("workGrid"),
     searchInput = document.getElementById("searchInput"),
@@ -2087,7 +2088,7 @@ function normalizeCloudNotes(data) {
       workId: workId,
       quote: typeof item.quote === "string" ? item.quote.trim().slice(0, 80) : "",
       moods: item.moods instanceof Array ? item.moods.slice(0, 3).map(function (m) { return String(m).slice(0, 12); }) : [],
-      story: item.story.trim().slice(0, 500),
+      story: item.story.trim().slice(0, ENCOUNTER_STORY_MAX),
       createdAt: Number(item.createdAt) || 0,
       updatedAt: Number(item.updatedAt) || 0
     };
@@ -4330,7 +4331,7 @@ initCloudReviews();
       workId: hasWorkOption(workId) ? workId : "",
       quote: asText(note.quote).trim().slice(0, 80),
       moods: cleanMoods(note.moods),
-      story: story.slice(0, 500),
+      story: story.slice(0, ENCOUNTER_STORY_MAX),
       updatedAt: asText(note.updatedAt)
     };
   }
@@ -4363,7 +4364,7 @@ initCloudReviews();
       workId: workInput.value,
       quote: quoteInput.value.trim(),
       moods: getSelectedMoods(),
-      story: storyInput.value.replace(/\r/g, "").trim()
+      story: storyInput.value.replace(/\r/g, "").trim().slice(0, ENCOUNTER_STORY_MAX)
     };
   }
 
@@ -4432,7 +4433,7 @@ initCloudReviews();
         stateText = "等待落笔",
         stateClass = "",
         storyLength = storyInput.value.length,
-        maxLength = storyInput.maxLength > 0 ? storyInput.maxLength : 500,
+        maxLength = storyInput.maxLength > 0 ? storyInput.maxLength : ENCOUNTER_STORY_MAX,
         savedTime;
 
     syncPreviewCover(selectedWork);
@@ -4495,7 +4496,13 @@ initCloudReviews();
   }
 
   function handleDraftEdited() {
-    var draft = readDraft();
+    var draft, clipped;
+    if (storyInput.value.length > ENCOUNTER_STORY_MAX) {
+      clipped = storyInput.value.replace(/\r/g, "").slice(0, ENCOUNTER_STORY_MAX);
+      storyInput.value = clipped;
+      storyInput.setSelectionRange(clipped.length, clipped.length);
+    }
+    draft = readDraft();
     resetSaveButton();
     resetCopyButton();
     syncUI();
