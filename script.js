@@ -4109,8 +4109,9 @@ initCloudReviews();
     previewBody.classList.toggle("is-placeholder", !draft.story);
     previewAuthor.textContent = draft.author ? "—— " + draft.author : "—— 一位听歌的人";
     savedTime = savedNote ? formatTime(savedNote.updatedAt) : "";
-    if (draft.when) previewWhen.textContent = "写于 " + draft.when;
-    else if (isSaved && savedTime) previewWhen.textContent = "保存于 " + savedTime;
+    if (draft.when && isSaved && savedTime) previewWhen.textContent = "相遇于 " + draft.when + " · 写于 " + savedTime;
+    else if (draft.when) previewWhen.textContent = "相遇于 " + draft.when;
+    else if (isSaved && savedTime) previewWhen.textContent = "写于 " + savedTime;
     else previewWhen.textContent = "写于此刻";
     syncPublishUI();
   }
@@ -4373,8 +4374,8 @@ initCloudReviews();
         '</p><h4 class="enc-note-title" data-note-detail="' + id + '">' + escapeReviewHtml(note.title || "我与刘柏辛的相遇") + '</h4></div>' +
         (mine ? '<span class="enc-note-mine-tag">我的手记</span>' : '') + '</div>';
       html += '<p class="enc-note-meta">' + escapeReviewHtml(note.author || "一位听歌的人") +
-        (note.when ? ' · 写于 ' + escapeReviewHtml(note.when) : '') +
-        (note.updatedAt ? ' · ' + escapeReviewHtml(formatReviewTime(note.updatedAt)) : '') + '</p>';
+        (note.when ? ' · 相遇于 ' + escapeReviewHtml(note.when) : '') +
+        (note.updatedAt ? ' · 写于 ' + escapeReviewHtml(formatReviewTime(note.updatedAt)) : '') + '</p>';
       if (note.quote) html += '<blockquote class="enc-note-quote">' + escapeReviewHtml(note.quote) + '</blockquote>';
       html += '<p class="enc-note-story">' + escapeReviewHtml(note.story) + '</p>';
       if (note.moods && note.moods.length) {
@@ -4496,8 +4497,10 @@ initCloudReviews();
     if (detailBody) detailBody.textContent = note.story;
     if (detailAuthor) detailAuthor.textContent = "—— " + (note.author || "一位听歌的人");
     if (detailWhen) {
-      detailWhen.textContent = note.when ? "写于 " + note.when :
-        (note.updatedAt ? "写于 " + formatReviewTime(note.updatedAt) : "写于此刻");
+      detailWhen.textContent = note.when && note.updatedAt
+        ? "相遇于 " + note.when + " · 写于 " + formatReviewTime(note.updatedAt)
+        : (note.when ? "相遇于 " + note.when :
+          (note.updatedAt ? "写于 " + formatReviewTime(note.updatedAt) : "写于此刻"));
     }
     if (detailMusic) {
       if (work) {
