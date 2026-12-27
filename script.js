@@ -469,6 +469,12 @@ var currentFilter = "all",
     cloudSyncQueued = false,
     cloudSyncState = "idle",
     cloudSyncMessage = "",
+    CLOUD_REPLY_LIMIT = 200,
+    TOMBSTONE_TTL = 7 * 24 * 60 * 60 * 1000,
+    CLOUD_MAX_BYTES = 96 * 1024,
+    cloudLimitWarnAt = 0,
+    cloudErrorToastAt = 0,
+    cloudCapacityWarnAt = 0,
     reviewWork = null,
     reviewPulseTimer = null,
     reviewSaveTimer = null,
@@ -510,7 +516,7 @@ function hideToast() {
   }, 200);
 }
 
-function showToast(message, actionLabel, actionHandler, work) {
+function showToast(message, actionLabel, actionHandler, work, duration) {
   var hasCover = Boolean(work && work.cover);
 
   clearTimeout(toastHideTimer);
@@ -543,7 +549,7 @@ function showToast(message, actionLabel, actionHandler, work) {
   window.requestAnimationFrame(function () {
     toast.classList.add("show");
   });
-  toastHideTimer = setTimeout(hideToast, 4200);
+  toastHideTimer = setTimeout(hideToast, Number(duration) || 4200);
 }
 
 function isFavorite(workId) {
@@ -1503,7 +1509,9 @@ function undoPkWinner() {
 
 function restartCompareTournament() {
   var completed = pkTournament.winners.length;
-  if (completed > 0 && completed < PK_MATCH_DEFS.length && !window.confirm("重新抽签会清空当前 PK 进度，确定重新开始吗？")) return;
+  if (completed >= PK_MATCH_DEFS.length) {
+    if (!window.confirm("换签表再来会把本届战绩从「大家选出的冠亚军」榜单撤下，确定重新开始吗？")) return;
+  } else if (completed > 0 && !window.confirm("重新抽签会清空当前 PK 进度，确定重新开始吗？")) return;
   pkTournament = createPkTournament();
   renderCompare();
 }
@@ -1813,22 +1821,56 @@ function loadReviewClientId() {
 }
 
 function getCloudLikeInfo(bucket, clientId) {
-  var id, count = 0, liked = false;
-  if (!bucket || typeof bucket !== "object") return { count: 0, liked: false };
+  var id, count = 0, liked = false, latest = 0;
+  if (!bucket || typeof bucket !== "object") return { count: 0, liked: false, t: 0 };
   for (id in bucket) {
     if (!Object.prototype.hasOwnProperty.call(bucket, id)) continue;
     if (bucket[id] && bucket[id].v) {
       count++;
       if (id === clientId) liked = true;
     }
+    if (id === clientId && bucket[id] && typeof bucket[id] === "object") {
+      latest = Number(bucket[id].t) || 0;
+    }
   }
-  return { count: count, liked: liked };
+  return { count: count, liked: liked, t: latest };
 }
 
 function toggleCloudLike(bucket, clientId) {
   var info = getCloudLikeInfo(bucket, clientId);
-  bucket[clientId] = { v: info.liked ? 0 : 1, t: Date.now() };
+  bucket[clientId] = { v: info.liked ? 0 : 1, t: Math.max(Date.now(), info.t + 1) };
   return !info.liked;
+}
+
+function warnCloudReplyLimit() {
+  var now = Date.now();
+  if (now - cloudLimitWarnAt < 60000) return;
+  cloudLimitWarnAt = now;
+  showToast("回复数量已达上限（200 条），新回复暂未能同步，请稍后再试", null, null, null, 6000);
+}
+
+function compactReplyList(list) {
+  var i, item, kept = [], cutoff = Date.now() - TOMBSTONE_TTL;
+  if (!(list instanceof Array)) return list;
+  for (i = 0; i < list.length; i++) {
+    item = list[i];
+    if (item && item.deleted && (Number(item.deletedAt) || 0) < cutoff) continue;
+    kept.push(item);
+  }
+  return kept;
+}
+
+function appendCloudReply(bucket, key, item, limit) {
+  var list = bucket[key], max = limit || CLOUD_REPLY_LIMIT;
+  if (!list) { bucket[key] = []; list = bucket[key]; }
+  bucket[key] = compactReplyList(list);
+  list = bucket[key];
+  if (list.length >= max) {
+    warnCloudReplyLimit();
+    return false;
+  }
+  list.push(item);
+  return true;
 }
 
 function makeCloudItemId() {
@@ -1842,7 +1884,7 @@ function normalizeCloudReplies(data) {
   for (workId in data) {
     if (!Object.prototype.hasOwnProperty.call(data, workId)) continue;
     if (!findWork(workId) || !(data[workId] instanceof Array)) continue;
-    list = data[workId].slice(0, 200);
+    list = compactReplyList(data[workId]).slice(0, CLOUD_REPLY_LIMIT);
     for (i = 0; i < list.length; i++) {
       item = list[i];
       if (!item || typeof item !== "object") continue;
@@ -1878,7 +1920,7 @@ function normalizeNoteReplies(data) {
   if (!data || typeof data !== "object") return result;
   for (noteId in data) {
     if (!Object.prototype.hasOwnProperty.call(data, noteId) || !(data[noteId] instanceof Array)) continue;
-    list = data[noteId].slice(0, 100);
+    list = compactReplyList(data[noteId]).slice(0, CLOUD_REPLY_LIMIT);
     for (i = 0; i < list.length; i++) {
       item = list[i];
       if (!item || typeof item !== "object") continue;
@@ -1910,16 +1952,19 @@ function normalizeNoteReplies(data) {
 }
 
 function mergeCloudReplies(target, source) {
-  var workId, list, i, j, item, found, changed = false, incomingAt, existingAt;
+  var workId, list, i, j, item, found, changed = false, incomingAt, existingAt, compacted;
   if (!source || typeof source !== "object") return false;
   for (workId in source) {
     if (!Object.prototype.hasOwnProperty.call(source, workId)) continue;
     if (!(source[workId] instanceof Array)) continue;
     if (!target[workId]) { target[workId] = []; changed = true; }
+    compacted = compactReplyList(target[workId]);
+    if (compacted.length !== target[workId].length) { target[workId] = compacted; changed = true; }
     list = target[workId];
     for (i = 0; i < source[workId].length; i++) {
       item = source[workId][i];
       if (!item || !item.id) continue;
+      if (item.deleted && (Number(item.deletedAt) || 0) < Date.now() - TOMBSTONE_TTL) continue;
       incomingAt = Number(item.deletedAt) || Number(item.createdAt) || 0;
       found = false;
       for (j = 0; j < list.length; j++) {
@@ -1933,7 +1978,10 @@ function mergeCloudReplies(target, source) {
           break;
         }
       }
-      if (!found && list.length < 200) { list.push(item); changed = true; }
+      if (!found) {
+        if (list.length < CLOUD_REPLY_LIMIT) { list.push(item); changed = true; }
+        else warnCloudReplyLimit();
+      }
     }
   }
   return changed;
@@ -1955,7 +2003,7 @@ function markCloudReplyDeleted(bucket, key, replyId) {
         target: item.target,
         owner: item.owner,
         deleted: true,
-        deletedAt: now
+        deletedAt: Math.max(now, (Number(item.createdAt) || 0) + 1)
       };
       return true;
     }
@@ -1964,13 +2012,34 @@ function markCloudReplyDeleted(bucket, key, replyId) {
 }
 
 function deleteMyReviewComment(workId) {
-  var review = reviews[workId], now = Date.now();
+  var review = reviews[workId], now = Date.now(), owner = getCloudReplyOwner();
+  var mine = cloudSubmissions[workId] && cloudSubmissions[workId][owner];
+  var list = cloudReplies[workId], i, item, stamp;
   if (!review) return false;
+  stamp = Math.max(now, (Number(mine && mine.updatedAt) || 0) + 1);
   review.comment = "";
-  review.updatedAt = now;
-  if (cloudSubmissions[workId] && cloudSubmissions[workId][getCloudReplyOwner()]) {
-    cloudSubmissions[workId][reviewClientId].comment = "";
-    cloudSubmissions[workId][reviewClientId].updatedAt = now;
+  review.updatedAt = stamp;
+  if (mine && !mine.deleted) {
+    mine.comment = "";
+    mine.updatedAt = stamp;
+  }
+  if (list && list.length) {
+    for (i = 0; i < list.length; i++) {
+      item = list[i];
+      if (item && !item.deleted && item.target === owner) {
+        list[i] = {
+          id: item.id,
+          target: item.target,
+          owner: item.owner || "",
+          deleted: true,
+          deletedAt: Math.max(now, (Number(item.createdAt) || 0) + 1)
+        };
+      }
+    }
+  }
+  if (reviewWork && reviewWork.id === workId) {
+    reviewCommentInput.value = "";
+    updateReviewCommentUI();
   }
   saveReviews();
   return true;
@@ -1979,7 +2048,11 @@ function deleteMyReviewComment(workId) {
 function deleteCloudSpeechOrShare(bucket, id) {
   var item = bucket[id];
   if (!item || item.deleted || item.owner !== getCloudReplyOwner()) return false;
-  bucket[id] = { deleted: true, owner: item.owner, updatedAt: Date.now() };
+  bucket[id] = {
+    deleted: true,
+    owner: item.owner,
+    updatedAt: Math.max(Date.now(), (Number(item.updatedAt) || Number(item.createdAt) || 0) + 1)
+  };
   return true;
 }
 
@@ -2190,7 +2263,8 @@ function normalizeCloudData(data) {
         pkResults: {}, pkSpeeches: {}, pkSpeechLikes: {}, pkSpeechReplies: {},
         personaShares: {}, personaAffirms: {}, personaReplies: {}
       }, workId, clientId, entry, work, tracks, i, value;
-  if (!data || typeof data !== "object" || !data.submissions || typeof data.submissions !== "object") return result;
+  if (!data || typeof data !== "object") return result;
+  if (data.submissions && typeof data.submissions === "object") {
   for (workId in data.submissions) {
     if (!Object.prototype.hasOwnProperty.call(data.submissions, workId)) continue;
     work = findWork(workId);
@@ -2200,6 +2274,10 @@ function normalizeCloudData(data) {
       if (!Object.prototype.hasOwnProperty.call(data.submissions[workId], clientId)) continue;
       entry = data.submissions[workId][clientId];
       if (!entry || typeof entry !== "object") continue;
+      if (entry.deleted) {
+        result.submissions[workId][clientId] = { deleted: true, updatedAt: Number(entry.updatedAt) || 0 };
+        continue;
+      }
       tracks = entry.tracks instanceof Array ? entry.tracks.slice(0, getTrackList(work).length) : [];
       for (i = 0; i < tracks.length; i++) {
         value = Number(tracks[i]);
@@ -2213,6 +2291,7 @@ function normalizeCloudData(data) {
         updatedAt: Number(entry.updatedAt) || 0
       };
     }
+  }
   }
   result.updatedAt = Number(data.updatedAt) || 0;
   result.replies = normalizeCloudReplies(data.replies);
@@ -2230,16 +2309,19 @@ function normalizeCloudData(data) {
 }
 
 function mergeCloudSubmissions(target, source) {
-  var workId, clientId, incoming, existing, changed = false;
+  var workId, clientId, incoming, existing, changed = false, incomingAt, existingAt;
   if (!source || typeof source !== "object") return false;
   for (workId in source) {
-    if (!Object.prototype.hasOwnProperty.call(source, workId)) continue;
+    if (!Object.prototype.hasOwnProperty.call(source, workId) || !source[workId] || typeof source[workId] !== "object") continue;
     if (!target[workId]) { target[workId] = {}; changed = true; }
     for (clientId in source[workId]) {
       if (!Object.prototype.hasOwnProperty.call(source[workId], clientId)) continue;
       incoming = source[workId][clientId];
       existing = target[workId][clientId];
-      if (!existing || (Number(incoming.updatedAt) || 0) > (Number(existing.updatedAt) || 0)) {
+      incomingAt = Number(incoming && incoming.updatedAt) || 0;
+      existingAt = Number(existing && existing.updatedAt) || 0;
+      if (!existing || incomingAt > existingAt ||
+          (incoming && incoming.deleted && existing && !existing.deleted && incomingAt >= existingAt)) {
         target[workId][clientId] = incoming;
         changed = true;
       }
@@ -2248,29 +2330,57 @@ function mergeCloudSubmissions(target, source) {
   return changed;
 }
 
-function cloudFetchReviews() {
-  return fetch(CLOUD_REVIEW_URL + "?t=" + Date.now(), { method: "GET", cache: "no-store" }).then(function (response) {
+function cloudRequestWithTimeout(url, options, timeoutMs) {
+  var controller = typeof AbortController === "function" ? new AbortController() : null;
+  var timer = null, opts = Object.assign({}, options || {});
+  if (controller) {
+    opts.signal = controller.signal;
+    timer = window.setTimeout(function () { controller.abort(); }, timeoutMs || 12000);
+  }
+  return fetch(url, opts).then(function (response) {
+    if (timer) window.clearTimeout(timer);
     if (!response.ok) throw new Error("HTTP " + response.status);
     return response.json();
-  }).then(function (data) {
+  }, function (error) {
+    if (timer) window.clearTimeout(timer);
+    throw error;
+  });
+}
+
+function cloudFetchReviews() {
+  return cloudRequestWithTimeout(CLOUD_REVIEW_URL + "?t=" + Date.now(),
+    { method: "GET", cache: "no-store" }, 12000).then(function (data) {
     return normalizeCloudData(data);
+  }).catch(function (error) {
+    console.warn("云端读取超时，正在重试", error);
+    return cloudRequestWithTimeout(CLOUD_REVIEW_URL + "?t=" + Date.now(),
+      { method: "GET", cache: "no-store" }, 15000).then(function (data) {
+      return normalizeCloudData(data);
+    });
   });
 }
 
 function cloudWriteReviews(payload) {
-  return fetch(CLOUD_REVIEW_URL, {
+  var body = JSON.stringify(payload);
+  var bytes = typeof TextEncoder === "function" ? new TextEncoder().encode(body).length : body.length;
+  if (bytes > CLOUD_MAX_BYTES) {
+    var now = Date.now();
+    if (now - cloudCapacityWarnAt > 120000) {
+      cloudCapacityWarnAt = now;
+      showToast("云端空间接近上限（96 KB），本次内容未同步，已保留在本地", null, null, null, 7000);
+    }
+    return Promise.reject(new Error("云端容量超限"));
+  }
+  return cloudRequestWithTimeout(CLOUD_REVIEW_URL, {
     method: "PUT",
     cache: "no-store",
     headers: { "Content-Type": "application/json", "X-Bin-Key": CLOUD_REVIEW_KEY },
-    body: JSON.stringify(payload)
-  }).then(function (response) {
-    if (!response.ok) throw new Error("HTTP " + response.status);
-    return response.json();
-  });
+    body: body
+  }, 15000);
 }
 
 function syncLocalReviewsToCloud() {
-  var i, work, review, mine, old, same;
+  var i, work, review, mine, old, same, stamp;
   if (!reviewClientId) reviewClientId = loadReviewClientId();
   for (i = 0; i < works.length; i++) {
     work = works[i];
@@ -2282,15 +2392,19 @@ function syncLocalReviewsToCloud() {
         author: reviewAuthor,
         tracks: review.tracks.slice(0, getTrackList(work).length),
         comment: review.comment || "",
-        bestNew: Boolean(review.bestNew),
-        updatedAt: Number(review.updatedAt) || Date.now()
+        bestNew: Boolean(review.bestNew)
       };
-      same = old && old.updatedAt === mine.updatedAt && old.author === mine.author &&
-        old.comment === mine.comment && old.bestNew === mine.bestNew &&
-        old.tracks.join(",") === mine.tracks.join(",");
-      if (!same) cloudSubmissions[work.id][reviewClientId] = mine;
-    } else if (old) {
-      delete cloudSubmissions[work.id][reviewClientId];
+      same = old && !old.deleted && old.author === mine.author && old.comment === mine.comment &&
+        old.bestNew === mine.bestNew && (old.tracks || []).join(",") === mine.tracks.join(",");
+      if (!same) {
+        stamp = Math.max(Number(review.updatedAt) || 0, (Number(old && old.updatedAt) || 0) + 1);
+        mine.updatedAt = stamp;
+        review.updatedAt = stamp;
+        cloudSubmissions[work.id][reviewClientId] = mine;
+      }
+    } else if (old && !old.deleted) {
+      stamp = Math.max(Date.now(), (Number(old.updatedAt) || 0) + 1);
+      cloudSubmissions[work.id][reviewClientId] = { deleted: true, updatedAt: stamp };
     }
   }
 }
@@ -2324,11 +2438,142 @@ function syncLocalPkToCloud() {
 }
 
 function setCloudSyncStatus(state, message) {
+  var previous = cloudSyncState;
   cloudSyncState = state;
   if (message) cloudSyncMessage = message;
   if (reviewDialog && reviewDialog.open && cloudSyncMessage) {
     setReviewStatus(cloudSyncMessage, state === "saved");
   }
+  if (state === "error" && previous !== "error") {
+    var now = Date.now();
+    if (now - cloudErrorToastAt > 60000) {
+      cloudErrorToastAt = now;
+      showToast("云端同步失败，内容已暂存当前浏览器，稍后自动重试", null, null, null, 7000);
+    }
+  } else if (state === "saved" && previous === "error") {
+    showToast("已重新同步到云端", null, null, null);
+  }
+}
+
+function pruneDeletedCommunityAttachments() {
+  var key, id;
+  for (key in cloudNotes) {
+    if (Object.prototype.hasOwnProperty.call(cloudNotes, key) && cloudNotes[key] && cloudNotes[key].deleted) {
+      delete cloudNoteLikes[key];
+      delete cloudNoteReplies[key];
+    }
+  }
+  for (key in cloudPkSpeeches) {
+    if (Object.prototype.hasOwnProperty.call(cloudPkSpeeches, key) && cloudPkSpeeches[key] && cloudPkSpeeches[key].deleted) {
+      delete cloudPkSpeechLikes[key];
+      delete cloudPkSpeechReplies[key];
+    }
+  }
+  for (key in cloudPersonaShares) {
+    if (Object.prototype.hasOwnProperty.call(cloudPersonaShares, key) && cloudPersonaShares[key] && cloudPersonaShares[key].deleted) {
+      delete cloudPersonaAffirms[key];
+      delete cloudPersonaReplies[key];
+    }
+  }
+}
+
+function pruneOldTombstones() {
+  var cutoff = Date.now() - TOMBSTONE_TTL, key, id, item, list, i, workId, clientId;
+  for (key in cloudNotes) {
+    if (Object.prototype.hasOwnProperty.call(cloudNotes, key) && cloudNotes[key].deleted && (Number(cloudNotes[key].updatedAt) || 0) < cutoff) {
+      delete cloudNotes[key];
+      delete cloudNoteLikes[key];
+      delete cloudNoteReplies[key];
+    }
+  }
+  for (key in cloudPkSpeeches) {
+    if (Object.prototype.hasOwnProperty.call(cloudPkSpeeches, key) && cloudPkSpeeches[key].deleted && (Number(cloudPkSpeeches[key].updatedAt) || 0) < cutoff) {
+      delete cloudPkSpeeches[key];
+      delete cloudPkSpeechLikes[key];
+      delete cloudPkSpeechReplies[key];
+    }
+  }
+  for (key in cloudPersonaShares) {
+    if (Object.prototype.hasOwnProperty.call(cloudPersonaShares, key) && cloudPersonaShares[key].deleted && (Number(cloudPersonaShares[key].updatedAt) || 0) < cutoff) {
+      delete cloudPersonaShares[key];
+      delete cloudPersonaAffirms[key];
+      delete cloudPersonaReplies[key];
+    }
+  }
+  for (clientId in cloudPkResults) {
+    if (Object.prototype.hasOwnProperty.call(cloudPkResults, clientId) && cloudPkResults[clientId].deleted &&
+        (Number(cloudPkResults[clientId].updatedAt) || 0) < cutoff) {
+      delete cloudPkResults[clientId];
+    }
+  }
+  for (workId in cloudSubmissions) {
+    if (!Object.prototype.hasOwnProperty.call(cloudSubmissions, workId)) continue;
+    for (clientId in cloudSubmissions[workId]) {
+      item = cloudSubmissions[workId][clientId];
+      if (item && item.deleted && (Number(item.updatedAt) || 0) < cutoff) delete cloudSubmissions[workId][clientId];
+    }
+  }
+  for (key in cloudReplies) {
+    if (Object.prototype.hasOwnProperty.call(cloudReplies, key)) {
+      list = compactReplyList(cloudReplies[key]);
+      cloudReplies[key] = list;
+    }
+  }
+  var replyBuckets = [cloudNoteReplies, cloudPkSpeechReplies, cloudPersonaReplies];
+  for (i = 0; i < replyBuckets.length; i++) {
+    for (key in replyBuckets[i]) {
+      if (Object.prototype.hasOwnProperty.call(replyBuckets[i], key)) {
+        replyBuckets[i][key] = compactReplyList(replyBuckets[i][key]);
+      }
+    }
+  }
+}
+
+function applyRemoteCloudData(remote) {
+  var changed = false;
+  if (!remote || typeof remote !== "object") return changed;
+  if (mergeCloudSubmissions(cloudSubmissions, remote.submissions)) changed = true;
+  if (mergeCloudReplies(cloudReplies, remote.replies)) changed = true;
+  if (mergeCloudNotes(cloudNotes, remote.notes)) changed = true;
+  if (mergeCloudNoteLikes(cloudNoteLikes, remote.noteLikes)) changed = true;
+  if (mergeCloudReplies(cloudNoteReplies, remote.noteReplies)) changed = true;
+  if (mergeCloudKeyedMap(cloudPkResults, remote.pkResults, 400)) changed = true;
+  if (mergeCloudKeyedMap(cloudPkSpeeches, remote.pkSpeeches, 200)) changed = true;
+  if (mergeCloudNoteLikes(cloudPkSpeechLikes, remote.pkSpeechLikes)) changed = true;
+  if (mergeCloudReplies(cloudPkSpeechReplies, remote.pkSpeechReplies)) changed = true;
+  if (mergeCloudKeyedMap(cloudPersonaShares, remote.personaShares, 200)) changed = true;
+  if (mergeCloudNoteLikes(cloudPersonaAffirms, remote.personaAffirms)) changed = true;
+  if (mergeCloudReplies(cloudPersonaReplies, remote.personaReplies)) changed = true;
+  pruneDeletedCommunityAttachments();
+  return changed;
+}
+
+function buildCloudPayload() {
+  return {
+    version: 1,
+    updatedAt: Date.now(),
+    submissions: cloudSubmissions,
+    replies: cloudReplies,
+    notes: cloudNotes,
+    noteLikes: cloudNoteLikes,
+    noteReplies: cloudNoteReplies,
+    pkResults: cloudPkResults,
+    pkSpeeches: cloudPkSpeeches,
+    pkSpeechLikes: cloudPkSpeechLikes,
+    pkSpeechReplies: cloudPkSpeechReplies,
+    personaShares: cloudPersonaShares,
+    personaAffirms: cloudPersonaAffirms,
+    personaReplies: cloudPersonaReplies
+  };
+}
+
+function cloudDataHasContent(data) {
+  var key;
+  if (!data || typeof data !== "object") return false;
+  for (key in data) {
+    if (Object.prototype.hasOwnProperty.call(data, key) && data[key] && typeof data[key] === "object" && Object.keys(data[key]).length) return true;
+  }
+  return false;
 }
 
 function cloudSync(options) {
@@ -2338,53 +2583,27 @@ function cloudSync(options) {
   setCloudSyncStatus("syncing", "正在同步到云端，所有人可见…");
 
   return cloudFetchReviews().then(function (remote) {
-    mergeCloudSubmissions(cloudSubmissions, remote.submissions);
-    mergeCloudReplies(cloudReplies, remote.replies);
-    mergeCloudNotes(cloudNotes, remote.notes);
-    mergeCloudNoteLikes(cloudNoteLikes, remote.noteLikes);
-    mergeCloudReplies(cloudNoteReplies, remote.noteReplies);
-    mergeCloudKeyedMap(cloudPkResults, remote.pkResults, 400);
-    mergeCloudKeyedMap(cloudPkSpeeches, remote.pkSpeeches, 200);
-    mergeCloudNoteLikes(cloudPkSpeechLikes, remote.pkSpeechLikes);
-    mergeCloudReplies(cloudPkSpeechReplies, remote.pkSpeechReplies);
-    mergeCloudKeyedMap(cloudPersonaShares, remote.personaShares, 200);
-    mergeCloudNoteLikes(cloudPersonaAffirms, remote.personaAffirms);
-    mergeCloudReplies(cloudPersonaReplies, remote.personaReplies);
-    for (var noteId in cloudNotes) {
-      if (Object.prototype.hasOwnProperty.call(cloudNotes, noteId) && cloudNotes[noteId].deleted) {
-        delete cloudNoteLikes[noteId];
-        delete cloudNoteReplies[noteId];
-      }
-    }
-    for (var speechId in cloudPkSpeeches) {
-      if (Object.prototype.hasOwnProperty.call(cloudPkSpeeches, speechId) && cloudPkSpeeches[speechId].deleted) {
-        delete cloudPkSpeechLikes[speechId];
-        delete cloudPkSpeechReplies[speechId];
-      }
-    }
-    for (var shareId in cloudPersonaShares) {
-      if (Object.prototype.hasOwnProperty.call(cloudPersonaShares, shareId) && cloudPersonaShares[shareId].deleted) {
-        delete cloudPersonaAffirms[shareId];
-        delete cloudPersonaReplies[shareId];
-      }
-    }
+    var remoteHadContent = cloudDataHasContent(remote);
+    var beforeStamp = Number(remote.updatedAt) || 0;
+    applyRemoteCloudData(remote);
     syncLocalReviewsToCloud();
     syncLocalPkToCloud();
-    return cloudWriteReviews({
-      version: 1,
-      updatedAt: Date.now(),
-      submissions: cloudSubmissions,
-      replies: cloudReplies,
-      notes: cloudNotes,
-      noteLikes: cloudNoteLikes,
-      noteReplies: cloudNoteReplies,
-      pkResults: cloudPkResults,
-      pkSpeeches: cloudPkSpeeches,
-      pkSpeechLikes: cloudPkSpeechLikes,
-      pkSpeechReplies: cloudPkSpeechReplies,
-      personaShares: cloudPersonaShares,
-      personaAffirms: cloudPersonaAffirms,
-      personaReplies: cloudPersonaReplies
+    pruneOldTombstones();
+    return cloudFetchReviews().then(function (latest) {
+      if ((Number(latest.updatedAt) || 0) > beforeStamp) {
+        applyRemoteCloudData(latest);
+        syncLocalReviewsToCloud();
+        syncLocalPkToCloud();
+        pruneOldTombstones();
+      }
+    }).catch(function (error) {
+      console.warn("云端写入前复查失败，继续按已合并快照写入", error);
+    }).then(function () {
+      var payload = buildCloudPayload();
+      if (remoteHadContent && !cloudDataHasContent(payload)) {
+        throw new Error("云端数据保护：拒绝用空快照覆盖非空云端");
+      }
+      return cloudWriteReviews(payload);
     });
   }).then(function () {
     var time = new Date(), pad = function (n) { return n < 10 ? "0" + n : String(n); };
@@ -2393,7 +2612,7 @@ function cloudSync(options) {
   }).catch(function (error) {
     console.warn("云端评分同步失败", error);
     setCloudSyncStatus("error", "云端同步失败，评分已暂存当前浏览器，稍后自动重试。");
-    if (!options.silent) showToast("云端同步失败，评分已暂存本地", null, null, null);
+    if (!options.silent) showToast("云端同步失败，评分已暂存本地", null, null, null, 7000);
   }).then(function () {
     cloudSyncBusy = false;
     if (cloudSyncQueued) {
@@ -2415,18 +2634,8 @@ function scheduleCloudSync(immediate) {
 function pollCloudReviews() {
   if (document.hidden || cloudSyncBusy) return;
   cloudFetchReviews().then(function (remote) {
-    var changed = mergeCloudSubmissions(cloudSubmissions, remote.submissions);
-    if (mergeCloudReplies(cloudReplies, remote.replies)) changed = true;
-    if (mergeCloudNotes(cloudNotes, remote.notes)) changed = true;
-    if (mergeCloudNoteLikes(cloudNoteLikes, remote.noteLikes)) changed = true;
-    if (mergeCloudReplies(cloudNoteReplies, remote.noteReplies)) changed = true;
-    if (mergeCloudKeyedMap(cloudPkResults, remote.pkResults, 400)) changed = true;
-    if (mergeCloudKeyedMap(cloudPkSpeeches, remote.pkSpeeches, 200)) changed = true;
-    if (mergeCloudNoteLikes(cloudPkSpeechLikes, remote.pkSpeechLikes)) changed = true;
-    if (mergeCloudReplies(cloudPkSpeechReplies, remote.pkSpeechReplies)) changed = true;
-    if (mergeCloudKeyedMap(cloudPersonaShares, remote.personaShares, 200)) changed = true;
-    if (mergeCloudNoteLikes(cloudPersonaAffirms, remote.personaAffirms)) changed = true;
-    if (mergeCloudReplies(cloudPersonaReplies, remote.personaReplies)) changed = true;
+    var changed = applyRemoteCloudData(remote);
+    pruneOldTombstones();
     if (changed) renderAllRatingViews();
   }).catch(function (error) {
     console.warn("云端评分拉取失败", error);
@@ -2452,6 +2661,7 @@ function getCommunityStats(work) {
     for (clientId in bucket) {
       if (!Object.prototype.hasOwnProperty.call(bucket, clientId)) continue;
       entry = bucket[clientId];
+      if (!entry || entry.deleted) continue;
       score = getReviewScore(entry);
       if (score === null) continue;
       count++;
@@ -2712,19 +2922,21 @@ function handleReplySubmit(form) {
     renderReviewCommunity(work);
     return;
   }
-  if (!cloudReplies[work.id]) cloudReplies[work.id] = [];
   id = window.crypto && typeof window.crypto.randomUUID === "function"
     ? window.crypto.randomUUID()
     : "r-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8);
-  cloudReplies[work.id].push({
+  if (!appendCloudReply(cloudReplies, work.id, {
     id: id,
     target: target,
     owner: getCloudReplyOwner(),
     author: author || "未署名",
     text: text.slice(0, 200),
     createdAt: Date.now()
-  });
-  if (cloudReplies[work.id].length > 200) cloudReplies[work.id].shift();
+  })) {
+    replyUiState.message = "回复已达上限，暂未能发送。";
+    renderReviewCommunity(work);
+    return;
+  }
   replyUiState = { target: "", author: author, text: "", message: "" };
   renderReviewCommunity(work);
   scheduleCloudSync(true);
@@ -4448,16 +4660,19 @@ initCloudReviews();
       renderEncounterCommunity();
       return;
     }
-    if (!cloudNoteReplies[noteId]) cloudNoteReplies[noteId] = [];
-    cloudNoteReplies[noteId].push({
+    if (!appendCloudReply(cloudNoteReplies, noteId, {
       id: makeNoteId(),
       target: noteId,
       owner: getCloudReplyOwner(),
       author: author || "一位听歌的人",
       text: text.slice(0, 200),
       createdAt: Date.now()
-    });
-    if (cloudNoteReplies[noteId].length > 100) cloudNoteReplies[noteId].shift();
+    })) {
+      if (inDetail) detailReplyUi.message = "回复已达上限，暂未能发送。";
+      else encounterReplyUi.message = "回复已达上限，暂未能发送。";
+      renderEncounterCommunity();
+      return;
+    }
     if (inDetail) detailReplyUi = { author: author, text: "", message: "" };
     else encounterReplyUi = { noteId: "", author: author, text: "", message: "" };
     renderEncounterCommunity();
@@ -5560,16 +5775,18 @@ initCloudReviews();
       renderPkCommunity();
       return;
     }
-    if (!cloudPkSpeechReplies[speechId]) cloudPkSpeechReplies[speechId] = [];
-    cloudPkSpeechReplies[speechId].push({
+    if (!appendCloudReply(cloudPkSpeechReplies, speechId, {
       id: makeCloudItemId(),
       target: speechId,
       owner: getCloudReplyOwner(),
       author: author || "一位听歌的人",
       text: text.slice(0, 200),
       createdAt: Date.now()
-    });
-    if (cloudPkSpeechReplies[speechId].length > 100) cloudPkSpeechReplies[speechId].shift();
+    })) {
+      speechUi.message = "回复已达上限，暂未能发送。";
+      renderPkCommunity();
+      return;
+    }
     speechUi = { openId: speechId, author: author, text: "", message: "" };
     renderPkCommunity();
     scheduleCloudSync(true);
@@ -5811,6 +6028,7 @@ initCloudReviews();
   var dnaSteps = document.getElementById("dnaSteps");
   var dnaCompletionCopy = document.getElementById("dnaCompletionCopy");
   var personaIntro = document.getElementById("personaIntro");
+  var personaMyStatus = document.getElementById("personaMyStatus");
   var personaQuiz = document.getElementById("personaQuiz");
   var personaResult = document.getElementById("personaResult");
   var personaStartBtn = document.getElementById("personaStartBtn");
@@ -6222,11 +6440,25 @@ initCloudReviews();
     personaVisualText.textContent = isResult ? work.date + " · " + work.typeText + " · " + outcome.workReason : outcome.shortLine;
   }
 
+  function updatePersonaMyStatus() {
+    if (!personaMyStatus) return;
+    var mine = loadQuizState();
+    if (mine && quiz.answers.every(function (answer) { return answer >= 0; })) {
+      var outcome = QUIZ_OUTCOMES[scoreQuizAnswers(quiz.answers).key];
+      personaMyStatus.textContent = "你已测过：" + (outcome ? outcome.name : "专辑人格") + " · 重新测试会覆盖你自己的结果";
+      personaMyStatus.classList.remove("is-empty");
+    } else {
+      personaMyStatus.textContent = "你还没测过专辑人格 · 只保留你自己的测试结果";
+      personaMyStatus.classList.add("is-empty");
+    }
+  }
+
   function showPersonaScreen(screen) {
     quiz.screen = screen;
     personaIntro.hidden = screen !== "intro";
     personaQuiz.hidden = screen !== "quiz";
     personaResult.hidden = screen !== "result";
+    if (screen === "intro") updatePersonaMyStatus();
   }
 
   function renderPersonaQuestion() {
@@ -6550,16 +6782,18 @@ initCloudReviews();
       renderPersonaCommunity();
       return;
     }
-    if (!cloudPersonaReplies[shareId]) cloudPersonaReplies[shareId] = [];
-    cloudPersonaReplies[shareId].push({
+    if (!appendCloudReply(cloudPersonaReplies, shareId, {
       id: makeCloudItemId(),
       target: shareId,
       owner: getCloudReplyOwner(),
       author: author || "一位听歌的人",
       text: text.slice(0, 200),
       createdAt: Date.now()
-    });
-    if (cloudPersonaReplies[shareId].length > 100) cloudPersonaReplies[shareId].shift();
+    })) {
+      personaShareUi.message = "回复已达上限，暂未能发送。";
+      renderPersonaCommunity();
+      return;
+    }
     personaShareUi = { openId: shareId, author: author, text: "", message: "" };
     renderPersonaCommunity();
     scheduleCloudSync(true);
