@@ -3193,3 +3193,124 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outlin
   .enc-note-dialog-body { padding: 12px; gap: 12px; }
   .enc-note-detail-interact { padding: 14px; }
 }
+
+/* PK 荣誉榜、获奖感言与互动 */
+.pk-community { margin-top: 34px; padding-top: 28px; border-top: 1px solid var(--line); }
+.pk-community-head .eyebrow { margin-bottom: 8px; color: var(--accent); letter-spacing: 0.2em; }
+.pk-community-head h3 { margin: 0; font-family: "Noto Serif SC", "Source Han Serif SC", "STSong", serif; font-size: clamp(24px, 3vw, 32px); font-weight: 500; }
+.pk-community-head > p:last-child { margin: 8px 0 0; color: var(--muted); font-size: 12px; line-height: 1.7; }
+.pk-honor-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 20px; }
+.pk-honor-card { padding: 20px; border: 1px solid var(--line); border-radius: 18px; background: rgba(255, 248, 240, 0.035); }
+.pk-honor-card-head { display: flex; flex-direction: column; gap: 4px; margin-bottom: 14px; }
+.pk-honor-card-head span { color: var(--accent); font-family: ui-monospace, "SFMono-Regular", Consolas, monospace; font-size: 10px; font-weight: 700; letter-spacing: 0.16em; }
+.pk-honor-card-head strong { font-family: "Noto Serif SC", "Source Han Serif SC", "STSong", serif; font-size: 18px; font-weight: 500; }
+.pk-honor-list { display: flex; flex-direction: column; gap: 10px; }
+.pk-honor-row { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 12px; }
+.pk-honor-row.is-ranked { color: var(--text); }
+.pk-honor-rank { width: 22px; color: var(--accent); font-family: ui-monospace, "SFMono-Regular", Consolas, monospace; font-size: 11px; font-weight: 700; }
+.pk-honor-cover { width: 34px; height: 34px; flex: 0 0 auto; border-radius: 8px; object-fit: cover; }
+.pk-honor-main { min-width: 0; flex: 1; }
+.pk-honor-main strong { display: block; overflow: hidden; font-family: "Noto Serif SC", "Source Han Serif SC", "STSong", serif; font-size: 13px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.pk-honor-bar { height: 4px; margin-top: 6px; overflow: hidden; border-radius: 999px; background: rgba(244, 237, 229, 0.1); }
+.pk-honor-bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #b98a64, #efd0b3); }
+.pk-honor-row > b { min-width: 40px; color: var(--accent); font-size: 11px; font-weight: 800; text-align: right; }
+.pk-speech-panel { margin-top: 22px; padding: 22px; border: 1px solid var(--line); border-radius: 18px; background: rgba(255, 248, 240, 0.025); }
+.pk-speech-panel .lab-section-head { margin-bottom: 14px; }
+.pk-speech-panel .lab-section-head h4 { margin: 0; font-family: "Noto Serif SC", "Source Han Serif SC", "STSong", serif; font-size: 20px; font-weight: 500; }
+.pk-speech-panel .lab-section-head > span { color: var(--muted); font-size: 11px; }
+.pk-speech-form { display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: rgba(255, 248, 240, 0.03); }
+.pk-speech-form-row { display: flex; gap: 10px; flex-wrap: wrap; }
+.pk-speech-form-row input, .pk-speech-form-row select, .pk-speech-form textarea,
+.pk-speech-reply-author, .pk-speech-reply-text {
+  padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px;
+  background: rgba(16, 14, 13, 0.65); color: var(--text); font-family: "Noto Sans SC", "Microsoft YaHei", sans-serif; font-size: 12px;
+}
+.pk-speech-form-row input, .pk-speech-form-row select { min-width: 150px; flex: 1; }
+.pk-speech-form textarea, .pk-speech-reply-text { width: 100%; resize: vertical; min-height: 54px; }
+.pk-speech-form-row input:focus, .pk-speech-form-row select:focus, .pk-speech-form textarea:focus,
+.pk-speech-reply-author:focus, .pk-speech-reply-text:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.pk-speech-form-foot, .pk-speech-reply-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.pk-speech-form-foot > span, .pk-speech-reply-status { color: var(--muted); font-size: 10px; }
+.pk-speech-form-foot button, .pk-speech-reply-submit {
+  padding: 7px 15px; border: 1px solid var(--accent); border-radius: 999px;
+  background: var(--accent); color: #1b120d; font-size: 11px; font-weight: 800;
+}
+.pk-speech-form-foot button:hover, .pk-speech-reply-submit:hover { background: #ecd0b4; }
+.pk-speech-list { display: flex; flex-direction: column; gap: 12px; margin-top: 16px; }
+.pk-speech-empty, .persona-share-empty { padding: 18px; border: 1px dashed var(--line); border-radius: 12px; color: var(--muted); font-size: 12px; text-align: center; }
+.pk-speech-card { padding: 16px; border: 1px solid var(--line); border-radius: 14px; background: rgba(255, 248, 240, 0.035); }
+.pk-speech-card.is-mine { border-color: rgba(217, 177, 138, 0.55); }
+.pk-speech-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.pk-speech-work { display: block; color: var(--accent); font-size: 10px; font-weight: 700; letter-spacing: 0.08em; }
+.pk-speech-card-head strong { display: block; margin-top: 4px; font-size: 13px; }
+.pk-speech-card-head time { color: var(--muted); font-family: ui-monospace, "SFMono-Regular", Consolas, monospace; font-size: 10px; white-space: nowrap; }
+.pk-speech-text { margin: 10px 0 0; color: #e5d9ce; font-size: 13px; line-height: 1.8; white-space: pre-wrap; word-break: break-word; }
+.pk-speech-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.pk-speech-like, .pk-speech-reply-toggle, .persona-affirm, .persona-reply-toggle {
+  padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px;
+  background: transparent; color: #d8ccc1; font-family: "Noto Sans SC", "Microsoft YaHei", sans-serif; font-size: 11px; font-weight: 700;
+}
+.pk-speech-like:hover, .pk-speech-reply-toggle:hover, .persona-affirm:hover, .persona-reply-toggle:hover { border-color: var(--accent); color: var(--accent); }
+.pk-speech-like.is-liked, .persona-affirm.is-liked { border-color: rgba(226, 58, 46, 0.65); background: rgba(226, 58, 46, 0.16); color: #ff9d92; }
+.pk-speech-reply-list, .persona-reply-list { margin-top: 12px; padding-left: 10px; border-left: 2px solid rgba(217, 177, 138, 0.45); }
+.pk-speech-reply-item, .persona-reply-item { margin: 6px 0; color: #bfb2a7; font-family: "Noto Sans SC", "Microsoft YaHei", sans-serif; font-size: 11px; line-height: 1.6; word-break: break-word; }
+.pk-speech-reply-item strong, .persona-reply-item strong { color: var(--text); }
+.pk-speech-reply-item em, .persona-reply-item em { color: var(--muted); font-style: normal; }
+.pk-speech-reply-form, .persona-reply-form { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+
+/* 专辑人格统计栏、晒单与认同/回复 */
+.persona-community { grid-column: 1 / -1; padding: clamp(26px, 4vw, 40px); border-top: 1px solid var(--line); }
+.persona-community-head .eyebrow { margin-bottom: 8px; color: var(--accent); letter-spacing: 0.2em; }
+.persona-community-head h3 { margin: 0; font-family: "Noto Serif SC", "Source Han Serif SC", "STSong", serif; font-size: clamp(24px, 3vw, 32px); font-weight: 500; }
+.persona-community-head > p:last-child { margin: 8px 0 0; color: var(--muted); font-size: 12px; line-height: 1.7; }
+.persona-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 18px; margin-top: 20px; }
+.persona-stat-row { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: rgba(255, 248, 240, 0.025); opacity: 0.72; }
+.persona-stat-row.is-active { border-color: color-mix(in srgb, var(--stat-accent) 45%, var(--line)); opacity: 1; }
+.persona-stat-glyph { display: grid; width: 38px; height: 38px; flex: 0 0 auto; place-items: center; border: 1px solid var(--stat-accent); border-radius: 50%; color: var(--stat-accent); font-family: "Bodoni Moda", Georgia, serif; font-size: 14px; font-weight: 700; }
+.persona-stat-main { min-width: 0; flex: 1; }
+.persona-stat-meta { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.persona-stat-meta strong { font-family: "Noto Serif SC", "Source Han Serif SC", "STSong", serif; font-size: 14px; font-weight: 500; }
+.persona-stat-meta small { color: var(--muted); font-family: "Noto Sans SC", "Microsoft YaHei", sans-serif; font-size: 10px; white-space: nowrap; }
+.persona-stat-track { height: 4px; margin-top: 8px; overflow: hidden; border-radius: 999px; background: rgba(244, 237, 229, 0.1); }
+.persona-stat-track i { display: block; height: 100%; border-radius: inherit; background: var(--stat-accent); }
+.persona-share-box { margin-top: 22px; padding: 18px; border: 1px solid var(--line); border-radius: 16px; background: rgba(255, 248, 240, 0.03); }
+.persona-share-head .eyebrow { margin-bottom: 5px; color: var(--accent); font-size: 10px; letter-spacing: 0.18em; }
+.persona-share-head h4 { margin: 0; font-family: "Noto Serif SC", "Source Han Serif SC", "STSong", serif; font-size: 19px; font-weight: 500; }
+.persona-share-prompt { margin: 10px 0 0; color: var(--muted); font-size: 12px; }
+.persona-share-form { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
+.persona-share-form[hidden] { display: none; }
+.persona-share-form-row { display: flex; gap: 10px; flex-wrap: wrap; }
+.persona-share-form-row input, .persona-share-form textarea,
+.persona-reply-author, .persona-reply-text {
+  padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px;
+  background: rgba(16, 14, 13, 0.65); color: var(--text); font-family: "Noto Sans SC", "Microsoft YaHei", sans-serif; font-size: 12px;
+}
+.persona-share-form-row input { min-width: 150px; flex: 1; }
+.persona-share-form-row button { padding: 8px 14px; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--muted); font-size: 11px; }
+.persona-share-form-row button:hover { border-color: rgba(226, 58, 46, 0.6); color: #ff9d92; }
+.persona-share-form textarea, .persona-reply-text { width: 100%; min-height: 54px; resize: vertical; }
+.persona-share-form-row input:focus, .persona-share-form textarea:focus,
+.persona-reply-author:focus, .persona-reply-text:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.persona-share-form-foot, .persona-reply-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.persona-share-form-foot > span, .persona-reply-status { color: var(--muted); font-size: 10px; }
+.persona-share-form-foot button, .persona-reply-submit {
+  padding: 7px 15px; border: 1px solid var(--accent); border-radius: 999px;
+  background: var(--accent); color: #1b120d; font-size: 11px; font-weight: 800;
+}
+.persona-share-form-foot button:hover, .persona-reply-submit:hover { background: #ecd0b4; }
+.persona-share-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px; margin-top: 18px; }
+.persona-share-card { padding: 16px; border: 1px solid var(--line); border-radius: 16px; background: rgba(255, 248, 240, 0.035); }
+.persona-share-card.is-mine { border-color: color-mix(in srgb, var(--share-accent) 55%, var(--line)); }
+.persona-share-head { display: flex; align-items: center; gap: 10px; }
+.persona-share-glyph { display: grid; width: 40px; height: 40px; flex: 0 0 auto; place-items: center; border: 1px solid var(--share-accent); border-radius: 50%; color: var(--share-accent); font-family: "Bodoni Moda", Georgia, serif; font-size: 15px; font-weight: 700; }
+.persona-share-identity { min-width: 0; flex: 1; }
+.persona-share-en { display: block; color: var(--share-accent); font-family: "Bodoni Moda", Georgia, serif; font-size: 9px; letter-spacing: 0.14em; }
+.persona-share-identity h5 { margin: 2px 0 0; font-family: "Noto Serif SC", "Source Han Serif SC", "STSong", serif; font-size: 16px; font-weight: 500; }
+.persona-share-author { color: var(--muted); font-family: "Noto Sans SC", "Microsoft YaHei", sans-serif; font-size: 10px; text-align: right; white-space: nowrap; }
+.persona-share-author small { display: block; margin-top: 3px; font-family: ui-monospace, "SFMono-Regular", Consolas, monospace; font-size: 9px; }
+.persona-share-quote { margin: 12px 0 0; color: #e2d6ca; font-size: 12px; line-height: 1.7; white-space: pre-wrap; word-break: break-word; }
+.persona-share-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+@media (max-width: 760px) {
+  .pk-honor-grid, .persona-stats { grid-template-columns: 1fr; }
+}
+

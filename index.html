@@ -320,6 +320,32 @@
         <div class="pk-bracket" id="pkBracket" aria-label="本届专辑 PK 签表"></div>
         <div class="compare-stage" id="compareStage"></div>
         <div class="compare-summary" id="compareSummary"></div>
+        <section class="pk-community" id="pkCommunity" aria-labelledby="pkCommunityTitle">
+          <div class="pk-community-head">
+            <p class="eyebrow">TOURNAMENT HONOR ROLL</p>
+            <h3 id="pkCommunityTitle">大家选出的冠亚军</h3>
+            <p id="pkCommunityMeta">完成一轮 PK 后，你的冠军与亚军会自动汇入榜单；这里汇总所有人的选择。</p>
+          </div>
+          <div class="pk-honor-grid" id="pkHonorGrid"></div>
+          <div class="pk-speech-panel">
+            <div class="lab-section-head">
+              <div><p class="eyebrow">ACCEPTANCE SPEECH</p><h4>获奖感言</h4></div>
+              <span id="pkSpeechCount">0 条感言</span>
+            </div>
+            <form class="pk-speech-form" id="pkSpeechForm">
+              <div class="pk-speech-form-row">
+                <input id="pkSpeechAuthor" type="text" maxlength="20" placeholder="你的署名" autocomplete="off">
+                <select id="pkSpeechWork" aria-label="为哪张专辑发表获奖感言"></select>
+              </div>
+              <textarea id="pkSpeechText" rows="2" maxlength="200" placeholder="替你心里的冠军说一句获奖感言…"></textarea>
+              <div class="pk-speech-form-foot">
+                <span id="pkSpeechStatus" aria-live="polite">感言会同步给所有人，可点赞和回复</span>
+                <button id="pkSpeechSubmit" type="submit">发表获奖感言</button>
+              </div>
+            </form>
+            <div class="pk-speech-list" id="pkSpeechList"></div>
+          </div>
+        </section>
       </div>
       <div class="ratings-view" id="ratingsView" hidden>
         <div class="ratings-overview">
@@ -466,6 +492,7 @@
             <p class="persona-alt-line" id="personaAltWork"></p>
             <div class="persona-result-actions">
               <button class="lab-primary" id="personaDnaBtn" type="button">用真实记录生成听歌档案 →</button>
+              <button class="lab-secondary" id="personaShareBtn" type="button">晒出我的专辑人格 →</button>
               <button class="lab-secondary" id="personaCopyBtn" type="button">复制结果</button>
               <button class="persona-text-btn" id="personaRetakeBtn" type="button">重新测试</button>
             </div>
@@ -481,6 +508,34 @@
             <p id="personaVisualText">每选一个答案，你的坐标就会靠近其中一张作品。</p>
           </div>
         </aside>
+
+        <section class="persona-community" id="personaCommunity" aria-labelledby="personaCommunityTitle">
+          <div class="persona-community-head">
+            <p class="eyebrow">PERSONA DISTRIBUTION</p>
+            <h3 id="personaCommunityTitle">专辑人格统计</h3>
+            <p id="personaCommunityMeta">还没有人晒出人格，完成测试后晒出结果，一起看看大家都是哪一种。</p>
+          </div>
+          <div class="persona-stats" id="personaStats"></div>
+          <div class="persona-share-box" id="personaShareBox">
+            <div class="persona-share-head">
+              <p class="eyebrow">SHARE YOUR PERSONA</p>
+              <h4>晒出我的专辑人格</h4>
+            </div>
+            <p class="persona-share-prompt" id="personaSharePrompt">完成五道直觉题后，可以把你的专辑人格晒给所有人，收获认同和回复。</p>
+            <form class="persona-share-form" id="personaShareForm" hidden>
+              <div class="persona-share-form-row">
+                <input id="personaShareAuthor" type="text" maxlength="20" placeholder="你的署名" autocomplete="off">
+                <button id="personaShareUnshareBtn" type="button" hidden>撤回晒出</button>
+              </div>
+              <textarea id="personaShareQuote" rows="2" maxlength="120" placeholder="留一句属于这张专辑人格的话（可选）…"></textarea>
+              <div class="persona-share-form-foot">
+                <span id="personaShareStatus" aria-live="polite">晒出后会同步给所有人，可认同和回复</span>
+                <button id="personaShareSubmit" type="submit">晒出专辑人格</button>
+              </div>
+            </form>
+          </div>
+          <div class="persona-share-list" id="personaShareList"></div>
+        </section>
       </div>
     </section>
 
