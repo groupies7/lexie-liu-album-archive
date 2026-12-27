@@ -467,6 +467,7 @@ var currentFilter = "all",
     cloudSyncTimer = null,
     cloudSyncBusy = false,
     cloudSyncQueued = false,
+    cloudDirty = false,
     cloudSyncState = "idle",
     cloudSyncMessage = "",
     CLOUD_REPLY_LIMIT = 200,
@@ -2578,12 +2579,13 @@ function cloudDataHasContent(data) {
 
 function cloudSync(options) {
   options = options || {};
+  if (options.verify) cloudDirty = true;
   if (cloudSyncBusy) { cloudSyncQueued = true; return Promise.resolve(); }
   cloudSyncBusy = true;
-  setCloudSyncStatus("syncing", options.readOnly ? "正在读取云端内容…" : "正在同步到云端，所有人可见…");
+  setCloudSyncStatus("syncing", options.readOnly || !cloudDirty ? "正在读取云端内容…" : "正在同步到云端，所有人可见…");
 
   var chain = cloudFetchReviews().then(function (remote) {
-    if (options.readOnly) {
+    if (options.readOnly || !cloudDirty) {
       applyRemoteCloudData(remote);
       pruneOldTombstones();
       return;
@@ -2614,6 +2616,7 @@ function cloudSync(options) {
       return cloudWriteReviews(payload);
     });
   }).then(function () {
+    cloudDirty = false;
     var time = new Date(), pad = function (n) { return n < 10 ? "0" + n : String(n); };
     setCloudSyncStatus("saved", "已同步到云端 · " + pad(time.getHours()) + ":" + pad(time.getMinutes()) + " · 所有人可见");
     renderAllRatingViews();
@@ -2632,6 +2635,7 @@ function cloudSync(options) {
 }
 
 function scheduleCloudSync(immediate) {
+  cloudDirty = true;
   window.clearTimeout(cloudSyncTimer);
   if (immediate) {
     cloudSync({ silent: false, verify: true });
