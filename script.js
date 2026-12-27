@@ -277,6 +277,10 @@ var works = [
 var STORAGE_KEY = "six-signals-favorites",
     REVIEW_STORAGE_KEY = "six-signals-reviews",
     REVIEW_AUTHOR_STORAGE_KEY = "six-signals-review-author",
+    REVIEW_CLIENT_STORAGE_KEY = "six-signals-review-client-id",
+    CLOUD_REVIEW_URL = "https://jsonstorage.com/Fs_q4iXEC3vCDu",
+    CLOUD_REVIEW_KEY = "g2siJN9nxwXNTWceZtxHQ-6GxUzPahwr",
+    CLOUD_SYNC_INTERVAL = 20000,
     RATING_CROWN_SVG = '<svg viewBox="0 0 64 40" aria-hidden="true"><path d="M5 33 2.5 11l15.5 8.5L32 4l14 15.5L61.5 11 59 33H5Zm3.5-6h47l-1.4-13.2-13.6 7.4L32 9.5 23.5 21.2 9.9 13.8 8.5 27Z"/><path d="M8 35h48v4H8z"/></svg>',
     workGrid = document.getElementById("workGrid"),
     searchInput = document.getElementById("searchInput"),
@@ -381,6 +385,11 @@ var STORAGE_KEY = "six-signals-favorites",
     reviewCopyBtn = document.getElementById("reviewCopyBtn"),
     reviewResetBtn = document.getElementById("reviewResetBtn"),
     reviewSummaryLine = document.getElementById("reviewSummaryLine"),
+    reviewCommunityBox = document.getElementById("reviewCommunityBox"),
+    reviewCommunityScore = document.getElementById("reviewCommunityScore"),
+    reviewCommunityCount = document.getElementById("reviewCommunityCount"),
+    reviewCommunityTracks = document.getElementById("reviewCommunityTracks"),
+    reviewCommunityComments = document.getElementById("reviewCommunityComments"),
     dialogReview = document.getElementById("dialogReview");
 
 var PK_STORAGE_KEY = "six-signals-pk-tournament-v2";
@@ -418,6 +427,13 @@ var currentFilter = "all",
     toastCleanupTimer = null,
     reviews = loadReviews(),
     reviewAuthor = loadReviewAuthor(),
+    reviewClientId = "",
+    cloudSubmissions = {},
+    cloudSyncTimer = null,
+    cloudSyncBusy = false,
+    cloudSyncQueued = false,
+    cloudSyncState = "idle",
+    cloudSyncMessage = "",
     reviewWork = null,
     reviewPulseTimer = null,
     reviewSaveTimer = null,
@@ -1534,7 +1550,7 @@ function renderWorks() {
   var keyword = searchInput.value.trim().toLowerCase(),
       list = getFilteredWorks(),
       html = "",
-      i, work, collected, coverPosition, savedReview, score, rated, bestNew;
+      i, work, collected, coverPosition, savedReview, score, rated, bestNew, stats, communityScore, displayScore;
 
   resultCount.textContent = "显示 " + list.length + " / " + works.length + " 张作品";
   favCount.textContent = favorites.length;
@@ -1562,16 +1578,19 @@ function renderWorks() {
     savedReview = peekWorkReview(work);
     score = getReviewScore(savedReview);
     rated = score !== null;
-    bestNew = Boolean(rated && savedReview.bestNew);
+    stats = getCommunityStats(work);
+    communityScore = stats.average;
+    displayScore = communityScore !== null ? communityScore : score;
+    bestNew = Boolean(stats.bestNewCount > 0 || (rated && savedReview.bestNew));
 
     html += '<article class="card" id="work-' + work.slug + '" data-work-id="' + work.id + '" style="--color:' + work.color +
       '; --cover-image:url(\'' + work.cover + '\'); --cover-text:' + work.coverText +
       '; --cover-accent:' + work.coverAccent + '; --cover-overlay:' + work.coverOverlay +
       '; --cover-position:' + coverPosition + ';">';
     html += '<div class="cover"><small>CHAPTER ' + work.chapter + '</small><strong>' + work.title + '</strong>';
-    if (rated) {
-      html += '<span class="card-score' + (bestNew ? ' is-best-new' : '') + '" aria-label="我的评分 ' + formatScoreValue(score) + ' 分' + (bestNew ? '，Best New Music' : '') + '">' +
-        (bestNew ? RATING_CROWN_SVG : '') + '<span>' + formatScoreValue(score) + '</span></span>';
+    if (displayScore !== null) {
+      html += '<span class="card-score' + (bestNew ? ' is-best-new' : '') + '" aria-label="社区均分 ' + formatScoreValue(displayScore) + ' 分' + (stats.count ? '，' + stats.count + ' 人评分' : '') + (rated ? '，我的评分 ' + formatScoreValue(score) + ' 分' : '') + (bestNew ? '，Best New Music' : '') + '">' +
+        (bestNew ? RATING_CROWN_SVG : '') + '<span>' + formatScoreValue(displayScore) + '</span></span>';
     }
     html += '</div>';
     html += '<div class="body"><div class="meta"><time datetime="' + work.date.replace(/\./g, "-") + '">' + work.date + '</time><span>' + work.typeText + '</span></div>';
@@ -1691,6 +1710,233 @@ function toggleFavorite(workId) {
 /* =========================================================
    Pitchfork 式评分：数据存取 / 评分页 / Lexie’s Pitchfork 评分榜 / 评分海报
    ========================================================= */
+/* ---------- 云端共享评分：每人独立提交，汇总为社区平均分 ---------- */
+function loadReviewClientId() {
+  var id = "";
+  try { id = localStorage.getItem(REVIEW_CLIENT_STORAGE_KEY) || ""; } catch (error) {}
+  if (!id) {
+    if (window.crypto && typeof window.crypto.randomUUID === "function") {
+      id = window.crypto.randomUUID();
+    } else {
+      id = "c-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10);
+    }
+    try { localStorage.setItem(REVIEW_CLIENT_STORAGE_KEY, id); } catch (error) {}
+  }
+  return id;
+}
+
+function normalizeCloudData(data) {
+  var result = { version: 1, updatedAt: 0, submissions: {} }, workId, clientId, entry, work, tracks, i, value;
+  if (!data || typeof data !== "object" || !data.submissions || typeof data.submissions !== "object") return result;
+  for (workId in data.submissions) {
+    if (!Object.prototype.hasOwnProperty.call(data.submissions, workId)) continue;
+    work = findWork(workId);
+    if (!work || !data.submissions[workId] || typeof data.submissions[workId] !== "object") continue;
+    result.submissions[workId] = {};
+    for (clientId in data.submissions[workId]) {
+      if (!Object.prototype.hasOwnProperty.call(data.submissions[workId], clientId)) continue;
+      entry = data.submissions[workId][clientId];
+      if (!entry || typeof entry !== "object") continue;
+      tracks = entry.tracks instanceof Array ? entry.tracks.slice(0, getTrackList(work).length) : [];
+      for (i = 0; i < tracks.length; i++) {
+        value = Number(tracks[i]);
+        tracks[i] = isFinite(value) && value > 0 ? Math.min(10, Math.round(value * 10) / 10) : 0;
+      }
+      result.submissions[workId][clientId] = {
+        author: typeof entry.author === "string" ? entry.author.slice(0, 40) : "",
+        tracks: tracks,
+        comment: typeof entry.comment === "string" ? entry.comment.slice(0, 500) : "",
+        bestNew: Boolean(entry.bestNew),
+        updatedAt: Number(entry.updatedAt) || 0
+      };
+    }
+  }
+  result.updatedAt = Number(data.updatedAt) || 0;
+  return result;
+}
+
+function mergeCloudSubmissions(target, source) {
+  var workId, clientId, incoming, existing, changed = false;
+  if (!source || typeof source !== "object") return false;
+  for (workId in source) {
+    if (!Object.prototype.hasOwnProperty.call(source, workId)) continue;
+    if (!target[workId]) { target[workId] = {}; changed = true; }
+    for (clientId in source[workId]) {
+      if (!Object.prototype.hasOwnProperty.call(source[workId], clientId)) continue;
+      incoming = source[workId][clientId];
+      existing = target[workId][clientId];
+      if (!existing || (Number(incoming.updatedAt) || 0) > (Number(existing.updatedAt) || 0)) {
+        target[workId][clientId] = incoming;
+        changed = true;
+      }
+    }
+  }
+  return changed;
+}
+
+function cloudFetchReviews() {
+  return fetch(CLOUD_REVIEW_URL + "?t=" + Date.now(), { method: "GET", cache: "no-store" }).then(function (response) {
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    return response.json();
+  }).then(function (data) {
+    return normalizeCloudData(data);
+  });
+}
+
+function cloudWriteReviews(payload) {
+  return fetch(CLOUD_REVIEW_URL, {
+    method: "PUT",
+    cache: "no-store",
+    headers: { "Content-Type": "application/json", "X-Bin-Key": CLOUD_REVIEW_KEY },
+    body: JSON.stringify(payload)
+  }).then(function (response) {
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    return response.json();
+  });
+}
+
+function syncLocalReviewsToCloud() {
+  var i, work, review, mine, old, same;
+  if (!reviewClientId) reviewClientId = loadReviewClientId();
+  for (i = 0; i < works.length; i++) {
+    work = works[i];
+    review = reviews[work.id];
+    if (!cloudSubmissions[work.id]) cloudSubmissions[work.id] = {};
+    old = cloudSubmissions[work.id][reviewClientId];
+    if (review && getRatedTrackCount(review) > 0) {
+      mine = {
+        author: reviewAuthor,
+        tracks: review.tracks.slice(0, getTrackList(work).length),
+        comment: review.comment || "",
+        bestNew: Boolean(review.bestNew),
+        updatedAt: Number(review.updatedAt) || Date.now()
+      };
+      same = old && old.updatedAt === mine.updatedAt && old.author === mine.author &&
+        old.comment === mine.comment && old.bestNew === mine.bestNew &&
+        old.tracks.join(",") === mine.tracks.join(",");
+      if (!same) cloudSubmissions[work.id][reviewClientId] = mine;
+    } else if (old) {
+      delete cloudSubmissions[work.id][reviewClientId];
+    }
+  }
+}
+
+function setCloudSyncStatus(state, message) {
+  cloudSyncState = state;
+  if (message) cloudSyncMessage = message;
+  if (reviewDialog && reviewDialog.open && cloudSyncMessage) {
+    setReviewStatus(cloudSyncMessage, state === "saved");
+  }
+}
+
+function cloudSync(options) {
+  options = options || {};
+  if (cloudSyncBusy) { cloudSyncQueued = true; return Promise.resolve(); }
+  cloudSyncBusy = true;
+  setCloudSyncStatus("syncing", "正在同步到云端，所有人可见…");
+
+  return cloudFetchReviews().then(function (remote) {
+    mergeCloudSubmissions(cloudSubmissions, remote.submissions);
+    syncLocalReviewsToCloud();
+    return cloudWriteReviews({
+      version: 1,
+      updatedAt: Date.now(),
+      submissions: cloudSubmissions
+    });
+  }).then(function () {
+    var time = new Date(), pad = function (n) { return n < 10 ? "0" + n : String(n); };
+    setCloudSyncStatus("saved", "已同步到云端 · " + pad(time.getHours()) + ":" + pad(time.getMinutes()) + " · 所有人可见");
+    renderAllRatingViews();
+  }).catch(function (error) {
+    console.warn("云端评分同步失败", error);
+    setCloudSyncStatus("error", "云端同步失败，评分已暂存当前浏览器，稍后自动重试。");
+    if (!options.silent) showToast("云端同步失败，评分已暂存本地", null, null, null);
+  }).then(function () {
+    cloudSyncBusy = false;
+    if (cloudSyncQueued) {
+      cloudSyncQueued = false;
+      cloudSync({ silent: true });
+    }
+  });
+}
+
+function scheduleCloudSync(immediate) {
+  window.clearTimeout(cloudSyncTimer);
+  if (immediate) {
+    cloudSync({ silent: false });
+  } else {
+    cloudSyncTimer = window.setTimeout(function () { cloudSync({ silent: true }); }, 900);
+  }
+}
+
+function pollCloudReviews() {
+  if (document.hidden || cloudSyncBusy) return;
+  cloudFetchReviews().then(function (remote) {
+    if (mergeCloudSubmissions(cloudSubmissions, remote.submissions)) {
+      renderAllRatingViews();
+    }
+  }).catch(function (error) {
+    console.warn("云端评分拉取失败", error);
+  });
+}
+
+function initCloudReviews() {
+  reviewClientId = loadReviewClientId();
+  cloudSync({ silent: true });
+  window.setInterval(pollCloudReviews, CLOUD_SYNC_INTERVAL);
+  window.addEventListener("focus", pollCloudReviews);
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden) pollCloudReviews();
+  });
+}
+
+function getCommunityStats(work) {
+  var bucket = cloudSubmissions[work.id], clientId, entry, count = 0, total = 0,
+      trackTotals = [], trackCounts = [], bestNewCount = 0, comments = [],
+      trackList = getTrackList(work), i, j, score;
+  for (i = 0; i < trackList.length; i++) { trackTotals.push(0); trackCounts.push(0); }
+  if (bucket) {
+    for (clientId in bucket) {
+      if (!Object.prototype.hasOwnProperty.call(bucket, clientId)) continue;
+      entry = bucket[clientId];
+      score = getReviewScore(entry);
+      if (score === null) continue;
+      count++;
+      total += score;
+      if (entry.bestNew) bestNewCount++;
+      for (j = 0; j < trackList.length; j++) {
+        if (entry.tracks[j] > 0) { trackTotals[j] += entry.tracks[j]; trackCounts[j]++; }
+      }
+      if (entry.comment && entry.comment.trim()) {
+        comments.push({
+          author: entry.author || "未署名",
+          comment: entry.comment.trim(),
+          score: score,
+          updatedAt: Number(entry.updatedAt) || 0,
+          mine: clientId === reviewClientId
+        });
+      }
+    }
+  }
+  comments.sort(function (a, b) { return b.updatedAt - a.updatedAt; });
+  return {
+    count: count,
+    average: count ? Math.round((total / count) * 100) / 100 : null,
+    trackAverages: trackTotals.map(function (sum, idx) {
+      return trackCounts[idx] ? Math.round((sum / trackCounts[idx]) * 10) / 10 : 0;
+    }),
+    trackCounts: trackCounts,
+    bestNewCount: bestNewCount,
+    comments: comments
+  };
+}
+
+function renderAllRatingViews() {
+  renderWorks();
+  if (currentView === "compare") renderCompare();
+  if (reviewDialog && reviewDialog.open && reviewWork) updateReviewUI(false);
+}
+
 function loadReviews() {
   try {
     var saved = JSON.parse(localStorage.getItem(REVIEW_STORAGE_KEY) || "{}"),
@@ -1725,6 +1971,7 @@ function saveReviews() {
     console.warn("评分保存失败", error);
   }
   notifyPersonalDataChanged();
+  scheduleCloudSync(false);
 }
 
 function loadReviewAuthor() {
@@ -1875,6 +2122,33 @@ function pulseReviewScore() {
   }, 420);
 }
 
+function renderReviewCommunity(work) {
+  var stats, trackList, i, html = "", remarks = "";
+  if (!reviewCommunityBox || !work) return;
+  stats = getCommunityStats(work);
+  if (!stats.count) {
+    reviewCommunityBox.hidden = true;
+    return;
+  }
+  reviewCommunityBox.hidden = false;
+  reviewCommunityScore.textContent = stats.average.toFixed(2) + " / 10";
+  reviewCommunityCount.textContent = stats.count + " 人已评分" + (stats.bestNewCount ? " · " + stats.bestNewCount + " 人标为 BEST NEW" : "");
+  trackList = getTrackList(work);
+  for (i = 0; i < trackList.length; i++) {
+    if (!stats.trackCounts[i]) continue;
+    html += '<div class="review-community-track"><span>' + escapeReviewHtml(trackList[i]) + '</span>' +
+      '<div class="review-community-bar"><i style="width:' + (stats.trackAverages[i] * 10) + '%"></i></div>' +
+      '<strong>' + formatScoreValue(stats.trackAverages[i]) + '</strong></div>';
+  }
+  reviewCommunityTracks.innerHTML = html;
+  for (i = 0; i < Math.min(stats.comments.length, 4); i++) {
+    remarks += '<p class="review-community-quote"><strong>' + escapeReviewHtml(stats.comments[i].author) +
+      (stats.comments[i].mine ? "（我）" : "") + '</strong> · ' + formatScoreValue(stats.comments[i].score) +
+      '：<span>' + escapeReviewHtml(stats.comments[i].comment.slice(0, 120)) + '</span></p>';
+  }
+  reviewCommunityComments.innerHTML = remarks;
+}
+
 function updateReviewUI(animate) {
   var work = reviewWork, review = work ? reviews[work.id] : null, score, display, rated, total, rows, i, row, index, value, range, input, highest = 0, bestTrack = "", trackList;
 
@@ -1904,7 +2178,9 @@ function updateReviewUI(animate) {
     reviewSummaryLine.innerHTML = "专辑平均分 <strong>" + display + "</strong> / 10 · 已评 " + rated + " 首 · 单曲最高 <strong>" + highest.toFixed(1) + "</strong>（" + escapeReviewHtml(bestTrack) + "）";
   }
 
-  reviewTopbarMeta.textContent = score === null ? "LOCAL REVIEW" : "ALBUM SCORE " + display;
+  reviewTopbarMeta.textContent = score === null ? "COMMUNITY REVIEW" : "MY SCORE " + display;
+
+  renderReviewCommunity(work);
 
   rows = reviewTrackList.querySelectorAll(".review-track");
   for (i = 0; i < rows.length; i++) {
@@ -1949,7 +2225,7 @@ function openReview(workId, preserveUrl) {
   updateReviewUI(false);
   reviewSaveBtn.classList.remove("is-saved");
   reviewSaveBtn.textContent = "保存评分";
-  setReviewStatus(review.updatedAt ? "上次保存于 " + formatReviewTime(review.updatedAt) + " · 评分会自动保存在当前浏览器。" : "评分会自动保存在当前浏览器。", false);
+  setReviewStatus(review.updatedAt ? "上次保存于 " + formatReviewTime(review.updatedAt) + " · 评分同步到云端，所有人可见。" : (cloudSyncMessage || "评分同步到云端，所有人可见。"), cloudSyncState === "saved");
 
   if (!preserveUrl) syncReviewUrl(work);
   if (!reviewDialog.open) reviewDialog.showModal();
@@ -1972,7 +2248,7 @@ function markReviewEdited(message) {
   if (!review) return;
   review.updatedAt = Date.now();
   saveReviews();
-  setReviewStatus(message || "评分已自动保存到当前浏览器。", false);
+  setReviewStatus(message || "评分会自动同步到云端，所有人可见。", false);
   reviewSaveBtn.classList.remove("is-saved");
   reviewSaveBtn.textContent = "保存评分";
 }
@@ -1987,7 +2263,8 @@ function saveCurrentReview(showFeedback) {
       setReviewStatus("先给至少一首曲目打分，再保存评分。", false);
       return;
     }
-    setReviewStatus("已保存 ✓ " + formatReviewTime(review.updatedAt) + " · 专辑分 " + formatScoreValue(score) + " / 10", true);
+    setReviewStatus("已保存 ✓ 专辑分 " + formatScoreValue(score) + " / 10 · 正在同步到云端…", true);
+    scheduleCloudSync(true);
     reviewSaveBtn.classList.add("is-saved");
     reviewSaveBtn.textContent = "已保存 ✓";
     window.clearTimeout(reviewSaveTimer);
@@ -2011,7 +2288,7 @@ function resetCurrentReview() {
   updateReviewUI(true);
   reviewSaveBtn.classList.remove("is-saved");
   reviewSaveBtn.textContent = "保存评分";
-  setReviewStatus("已清空这张作品的评分。", false);
+  setReviewStatus("已清空这张作品的评分，云端同步中。", false);
   renderWorks();
 }
 
@@ -2318,9 +2595,10 @@ function generateReviewPoster(work, review) {
 }
 
 function getRatingsSummary(list) {
-  var total = 0, rated = 0, topWork = null, topScore = null, i, score;
+  var total = 0, rated = 0, topWork = null, topScore = null, i, score, stats;
   for (i = 0; i < list.length; i++) {
-    score = getReviewScore(peekWorkReview(list[i]));
+    stats = getCommunityStats(list[i]);
+    score = stats.average !== null ? stats.average : getReviewScore(peekWorkReview(list[i]));
     if (score !== null) {
       total += score;
       rated++;
@@ -2340,20 +2618,24 @@ function getRatingsSummary(list) {
 }
 
 function renderRatings(list) {
-  var summary = getRatingsSummary(list), entries = [], html = "", i, work, review, score, rated, bestNew, scoreMarkup, commentText, openLabel;
+  var summary = getRatingsSummary(list), entries = [], html = "", i, work, review, stats, score, mine, rated, bestNew, scoreMarkup, commentText, openLabel, barLabel;
 
   if (!ratingsList) return;
   ratingsAverage.textContent = summary.average === null ? "—" : summary.average.toFixed(2);
   ratingsRated.textContent = summary.rated + " / " + list.length;
-  ratingsTop.textContent = summary.topScore === null ? "—" : formatScoreValue(summary.topScore);
+  ratingsTop.textContent = summary.topScore === null ? "—" : summary.topScore.toFixed(2);
   ratingsTop.title = summary.topWork ? "《" + summary.topWork.title + "》" : "";
 
   for (i = 0; i < list.length; i++) {
     review = peekWorkReview(list[i]);
+    stats = getCommunityStats(list[i]);
+    mine = getReviewScore(review);
     entries.push({
       work: list[i],
       review: review,
-      score: getReviewScore(review),
+      stats: stats,
+      mine: mine,
+      score: stats.average !== null ? stats.average : mine,
       order: i
     });
   }
@@ -2373,25 +2655,32 @@ function renderRatings(list) {
   for (i = 0; i < entries.length; i++) {
     work = entries[i].work;
     review = entries[i].review;
+    stats = entries[i].stats;
     score = entries[i].score;
+    mine = entries[i].mine;
     rated = score !== null;
-    bestNew = Boolean(rated && review && review.bestNew);
+    bestNew = Boolean(stats.bestNewCount > 0 || (mine !== null && review && review.bestNew));
     scoreMarkup = rated
-      ? (bestNew ? RATING_CROWN_SVG : "") + '<span>' + formatScoreValue(score) + '</span>'
+      ? (bestNew ? RATING_CROWN_SVG : "") + '<span>' + score.toFixed(2) + '</span>'
       : '<span>未评</span>';
-    commentText = rated
-      ? (review.comment.trim() ? review.comment.trim().replace(/\s+/g, " ") : "还没有写短评，点击补充。")
-      : "还没有评分，点击开始打分。";
-    openLabel = rated ? "查看" : "打分";
+    if (stats.comments.length) {
+      commentText = stats.comments[0].author + "：" + stats.comments[0].comment.replace(/\s+/g, " ").slice(0, 80);
+    } else {
+      commentText = rated ? "还没有短评，点击补充。" : "还没有评分，点击开始打分。";
+    }
+    openLabel = mine !== null ? "查看" : "打分";
+    barLabel = stats.count > 0
+      ? stats.count + " 人评分" + (mine !== null ? " · 我的 " + formatScoreValue(mine) : "")
+      : "尚未评分";
 
     html += '<article class="rating-row' + (bestNew ? ' is-best-new' : '') + '" data-rating-id="' + escapeReviewHtml(work.id) + '">';
     html += '<span class="rating-rank">' + ("0" + (i + 1)).slice(-2) + '</span>';
     html += '<img class="rating-cover" src="' + work.cover + '" alt="" decoding="async">';
     html += '<div class="rating-copy"><p class="rating-meta">' + work.date + ' · ' + work.typeText + '</p><h4>' + escapeReviewHtml(work.title) + '</h4>';
     html += '<p class="rating-comment">' + escapeReviewHtml(commentText) + '</p></div>';
-    html += '<div class="rating-bar-wrap"><div class="rating-bar"><i style="width:' + (rated ? (score * 10) : 0) + '%"></i></div><small>' + (bestNew ? "BEST NEW MUSIC" : (rated ? "你的评分" : "尚未评分")) + '</small></div>';
+    html += '<div class="rating-bar-wrap"><div class="rating-bar"><i style="width:' + (rated ? (score * 10) : 0) + '%"></i></div><small>' + (bestNew ? "BEST NEW MUSIC · " : "") + escapeReviewHtml(barLabel) + '</small></div>';
     html += '<span class="rating-score-chip' + (bestNew ? ' is-best-new' : '') + (rated ? '' : ' is-empty') + '">' + scoreMarkup + '</span>';
-    html += '<button class="rating-open-btn" type="button" data-action="open-rating" data-id="' + escapeReviewHtml(work.id) + '" aria-label="' + (rated ? "查看《" + escapeReviewHtml(work.title) + "》的评分" : "给《" + escapeReviewHtml(work.title) + "》打分") + '">' + openLabel + '</button>';
+    html += '<button class="rating-open-btn" type="button" data-action="open-rating" data-id="' + escapeReviewHtml(work.id) + '" aria-label="' + (rated ? "查看《" + escapeReviewHtml(work.title) + "》的社区评分" : "给《" + escapeReviewHtml(work.title) + "》打分") + '">' + openLabel + '</button>';
     html += '</article>';
   }
   ratingsList.innerHTML = html;
@@ -2475,14 +2764,18 @@ reviewCommentInput.addEventListener("input", function () {
   if (!reviewWork) return;
   reviews[reviewWork.id].comment = reviewCommentInput.value;
   updateReviewCommentUI();
-  markReviewEdited("短评已自动保存到当前浏览器。");
+  markReviewEdited("短评已自动同步到云端，所有人可见。");
 });
 
 reviewAuthorInput.addEventListener("input", function () {
   reviewAuthor = reviewAuthorInput.value;
   saveReviewAuthor(reviewAuthor);
   updateReviewByline();
-  setReviewStatus("署名已保存在当前浏览器。", false);
+  if (reviewWork && reviews[reviewWork.id]) {
+    reviews[reviewWork.id].updatedAt = Date.now();
+    saveReviews();
+  }
+  setReviewStatus("署名已同步，所有人可见。", false);
 });
 
 reviewBestNewToggle.addEventListener("click", function () {
@@ -2790,6 +3083,7 @@ renderStats();
 renderWorks();
 setView("grid");
 if (!openReviewFromUrl()) openWorkFromUrl();
+initCloudReviews();
 
 
 /* =========================================================

@@ -308,7 +308,7 @@
           <div class="ratings-overview-copy">
             <p class="eyebrow">ALBUM RATINGS</p>
             <h3>Lexie’s Pitchfork</h3>
-            <p>给六张作品逐首打分，专辑分会自动按曲目平均分计算。所有评分仅保存在当前浏览器。</p>
+            <p>给六张作品逐首打分，专辑分自动按曲目平均分计算。所有人的评分实时同步到云端，这里展示社区平均分与参与人数。</p>
           </div>
           <div class="ratings-stats" aria-live="polite">
             <div><strong id="ratingsAverage">—</strong><span>平均分</span></div>
@@ -489,7 +489,7 @@
           <span class="review-brand-en">LEXIE LIU</span>
           <span class="review-brand-cn">MY PITCHFORK</span>
         </div>
-        <div class="review-topbar-meta" id="reviewTopbarMeta">LOCAL REVIEW</div>
+        <div class="review-topbar-meta" id="reviewTopbarMeta">COMMUNITY REVIEW</div>
       </header>
 
       <div class="review-paper" id="reviewPaper">
@@ -522,7 +522,7 @@
               <span>AUTHOR</span>
               <input id="reviewAuthorInput" type="text" maxlength="40" placeholder="你的署名（留空显示为未署名）" autocomplete="off">
             </label>
-            <p class="review-save-status" id="reviewSaveStatus" aria-live="polite">评分会自动保存在当前浏览器。</p>
+            <p class="review-save-status" id="reviewSaveStatus" aria-live="polite">评分同步到云端，所有人可见。</p>
           </div>
 
           <div class="review-buttons">
@@ -531,6 +531,21 @@
             <button class="review-btn" id="reviewCopyBtn" type="button">复制分享文案</button>
             <button class="review-btn review-btn--primary" id="reviewSaveBtn" type="button">保存评分</button>
           </div>
+
+          <section class="review-community" id="reviewCommunityBox" hidden aria-labelledby="reviewCommunityTitle">
+            <div class="review-community-head">
+              <div>
+                <p class="review-section-kicker">COMMUNITY RATINGS</p>
+                <h3 id="reviewCommunityTitle">大家的分</h3>
+              </div>
+              <div class="review-community-total">
+                <strong id="reviewCommunityScore">—</strong>
+                <span id="reviewCommunityCount">0 人已评分</span>
+              </div>
+            </div>
+            <div class="review-community-tracks" id="reviewCommunityTracks"></div>
+            <div class="review-community-comments" id="reviewCommunityComments"></div>
+          </section>
 
           <section class="review-panel" aria-labelledby="reviewTracksTitle">
             <div class="review-panel-head">
@@ -568,7 +583,7 @@
 
         <footer class="review-footnote">
           <p>Pitchfork 风格个人评分页 · 灵感来自 Pitchfork 与 myPitchfork.fun</p>
-          <p>评分仅保存于当前浏览器，不会上传到服务器。</p>
+          <p>每人独立打分，评分同步到云端并汇总为社区平均分，所有人可见。</p>
         </footer>
       </div>
     </div>
