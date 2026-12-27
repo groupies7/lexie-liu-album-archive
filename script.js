@@ -5486,6 +5486,21 @@ initCloudReviews();
 
   var QUIZ_STORAGE_KEY = "six-signals-persona-quiz-v1";
   var ENCOUNTER_STORAGE_KEY = "six-signals-encounter-note";
+  function getQuizStorageKey() {
+    return QUIZ_STORAGE_KEY + "::" + loadReviewClientId();
+  }
+  function clearOtherQuizStorage() {
+    var current = getQuizStorageKey(), i, key;
+    try {
+      localStorage.removeItem(QUIZ_STORAGE_KEY);
+      for (i = localStorage.length - 1; i >= 0; i--) {
+        key = localStorage.key(i);
+        if (key && key !== current && key.indexOf(QUIZ_STORAGE_KEY + "::") === 0) {
+          localStorage.removeItem(key);
+        }
+      }
+    } catch (error) {}
+  }
   var PERSONA_ORDER = ["future", "experimental", "melodic", "intimate"];
   var AXIS_LABELS = { future: "未来坐标", experimental: "实验坐标", melodic: "旋律坐标", intimate: "叙事坐标" };
   var PERSONAS = {
@@ -5716,13 +5731,15 @@ initCloudReviews();
   var personaMainId = "";
 
   function loadQuizState() {
-    var saved, i;
+    var clientId = loadReviewClientId(), saved, i;
+    clearOtherQuizStorage();
     try {
-      saved = JSON.parse(localStorage.getItem(QUIZ_STORAGE_KEY) || "null");
+      saved = JSON.parse(localStorage.getItem(getQuizStorageKey()) || "null");
     } catch (error) {
       return null;
     }
-    if (!saved || typeof saved !== "object" || !Array.isArray(saved.answers) || saved.answers.length !== QUESTIONS.length) return null;
+    if (!saved || typeof saved !== "object" || saved.owner !== clientId ||
+        !Array.isArray(saved.answers) || saved.answers.length !== QUESTIONS.length) return null;
     for (i = 0; i < saved.answers.length; i++) {
       if (typeof saved.answers[i] !== "number" || saved.answers[i] < 0 || saved.answers[i] >= QUESTIONS[i].options.length || Math.floor(saved.answers[i]) !== saved.answers[i]) return null;
     }
@@ -5731,7 +5748,12 @@ initCloudReviews();
 
   function saveQuizState() {
     try {
-      localStorage.setItem(QUIZ_STORAGE_KEY, JSON.stringify({ answers: quiz.answers.slice(), completedAt: Date.now() }));
+      clearOtherQuizStorage();
+      localStorage.setItem(getQuizStorageKey(), JSON.stringify({
+        owner: loadReviewClientId(),
+        answers: quiz.answers.slice(),
+        completedAt: Date.now()
+      }));
     } catch (error) {
       console.warn("人格测试结果保存失败", error);
     }

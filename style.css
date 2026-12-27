@@ -2838,6 +2838,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outlin
   line-height: 1.22;
   letter-spacing: 0.025em;
 }
+.persona-my-status { margin: 12px 0 0; color: var(--accent); font-size: 12px; line-height: 1.5; }
 .persona-lead { max-width: 610px; margin: 20px 0 0; color: #d0c4b9; font-size: 15px; line-height: 1.92; }
 .persona-intro-points { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 24px; }
 .persona-intro-points span { padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; color: #cbbfb4; font-size: 11px; }
