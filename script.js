@@ -1847,14 +1847,25 @@ function normalizeCloudReplies(data) {
       item = list[i];
       if (!item || typeof item !== "object") continue;
       if (typeof item.id !== "string" || !item.id || typeof item.target !== "string" || !item.target) continue;
-      if (typeof item.text !== "string" || !item.text.trim()) continue;
-      clean = {
-        id: item.id.slice(0, 60),
-        target: item.target.slice(0, 80),
-        author: typeof item.author === "string" ? item.author.slice(0, 40) : "",
-        text: item.text.trim().slice(0, 200),
-        createdAt: Number(item.createdAt) || 0
-      };
+      if (item.deleted) {
+        clean = {
+          id: item.id.slice(0, 60),
+          target: item.target.slice(0, 80),
+          owner: typeof item.owner === "string" ? item.owner.slice(0, 80) : "",
+          deleted: true,
+          deletedAt: Number(item.deletedAt) || 0
+        };
+      } else {
+        if (typeof item.text !== "string" || !item.text.trim()) continue;
+        clean = {
+          id: item.id.slice(0, 60),
+          target: item.target.slice(0, 80),
+          owner: typeof item.owner === "string" ? item.owner.slice(0, 80) : "",
+          author: typeof item.author === "string" ? item.author.slice(0, 40) : "",
+          text: item.text.trim().slice(0, 200),
+          createdAt: Number(item.createdAt) || 0
+        };
+      }
       if (!result[workId]) result[workId] = [];
       result[workId].push(clean);
     }
@@ -1872,14 +1883,25 @@ function normalizeNoteReplies(data) {
       item = list[i];
       if (!item || typeof item !== "object") continue;
       if (typeof item.id !== "string" || !item.id || typeof item.target !== "string" || !item.target) continue;
-      if (typeof item.text !== "string" || !item.text.trim()) continue;
-      clean = {
-        id: item.id.slice(0, 60),
-        target: item.target.slice(0, 80),
-        author: typeof item.author === "string" ? item.author.slice(0, 20) : "",
-        text: item.text.trim().slice(0, 200),
-        createdAt: Number(item.createdAt) || 0
-      };
+      if (item.deleted) {
+        clean = {
+          id: item.id.slice(0, 60),
+          target: item.target.slice(0, 80),
+          owner: typeof item.owner === "string" ? item.owner.slice(0, 80) : "",
+          deleted: true,
+          deletedAt: Number(item.deletedAt) || 0
+        };
+      } else {
+        if (typeof item.text !== "string" || !item.text.trim()) continue;
+        clean = {
+          id: item.id.slice(0, 60),
+          target: item.target.slice(0, 80),
+          owner: typeof item.owner === "string" ? item.owner.slice(0, 80) : "",
+          author: typeof item.author === "string" ? item.author.slice(0, 20) : "",
+          text: item.text.trim().slice(0, 200),
+          createdAt: Number(item.createdAt) || 0
+        };
+      }
       if (!result[noteId]) result[noteId] = [];
       result[noteId].push(clean);
     }
@@ -1888,7 +1910,7 @@ function normalizeNoteReplies(data) {
 }
 
 function mergeCloudReplies(target, source) {
-  var workId, list, i, j, item, found, changed = false;
+  var workId, list, i, j, item, found, changed = false, incomingAt, existingAt;
   if (!source || typeof source !== "object") return false;
   for (workId in source) {
     if (!Object.prototype.hasOwnProperty.call(source, workId)) continue;
@@ -1898,11 +1920,13 @@ function mergeCloudReplies(target, source) {
     for (i = 0; i < source[workId].length; i++) {
       item = source[workId][i];
       if (!item || !item.id) continue;
+      incomingAt = Number(item.deletedAt) || Number(item.createdAt) || 0;
       found = false;
       for (j = 0; j < list.length; j++) {
         if (list[j].id === item.id) {
           found = true;
-          if ((Number(item.createdAt) || 0) > (Number(list[j].createdAt) || 0)) {
+          existingAt = Number(list[j].deletedAt) || Number(list[j].createdAt) || 0;
+          if (incomingAt > existingAt || (item.deleted && !list[j].deleted && incomingAt >= existingAt)) {
             list[j] = item;
             changed = true;
           }
@@ -1913,6 +1937,57 @@ function mergeCloudReplies(target, source) {
     }
   }
   return changed;
+}
+
+function getCloudReplyOwner() {
+  if (!reviewClientId) reviewClientId = loadReviewClientId();
+  return reviewClientId;
+}
+
+function markCloudReplyDeleted(bucket, key, replyId) {
+  var list = bucket[key], i, item, now = Date.now();
+  if (!list || !list.length) return false;
+  for (i = 0; i < list.length; i++) {
+    item = list[i];
+    if (item && item.id === replyId && item.owner === getCloudReplyOwner() && !item.deleted) {
+      bucket[key][i] = {
+        id: item.id,
+        target: item.target,
+        owner: item.owner,
+        deleted: true,
+        deletedAt: now
+      };
+      return true;
+    }
+  }
+  return false;
+}
+
+function deleteMyReviewComment(workId) {
+  var review = reviews[workId], now = Date.now();
+  if (!review) return false;
+  review.comment = "";
+  review.updatedAt = now;
+  if (cloudSubmissions[workId] && cloudSubmissions[workId][getCloudReplyOwner()]) {
+    cloudSubmissions[workId][reviewClientId].comment = "";
+    cloudSubmissions[workId][reviewClientId].updatedAt = now;
+  }
+  saveReviews();
+  return true;
+}
+
+function deleteCloudSpeechOrShare(bucket, id) {
+  var item = bucket[id];
+  if (!item || item.deleted || item.owner !== getCloudReplyOwner()) return false;
+  bucket[id] = { deleted: true, owner: item.owner, updatedAt: Date.now() };
+  return true;
+}
+
+function deleteCloudReplyFromUI(bucket, group, replyId, afterRender) {
+  if (!markCloudReplyDeleted(bucket, group, replyId)) return;
+  if (typeof afterRender === "function") afterRender();
+  scheduleCloudSync(true);
+  showToast("回复已删除，正在同步给所有人");
 }
 
 function normalizeCloudNotes(data) {
@@ -2411,7 +2486,7 @@ function getCommunityStats(work) {
 function getWorkReplies(workId, targetClientId) {
   var list = cloudReplies[workId] || [], out = [], i;
   for (i = 0; i < list.length; i++) {
-    if (list[i].target === targetClientId) out.push(list[i]);
+    if (!list[i].deleted && list[i].target === targetClientId) out.push(list[i]);
   }
   out.sort(function (a, b) { return (Number(a.createdAt) || 0) - (Number(b.createdAt) || 0); });
   return out;
@@ -2641,6 +2716,7 @@ function handleReplySubmit(form) {
   cloudReplies[work.id].push({
     id: id,
     target: target,
+    owner: getCloudReplyOwner(),
     author: author || "未署名",
     text: text.slice(0, 200),
     createdAt: Date.now()
@@ -2698,7 +2774,8 @@ function renderReviewCommunity(work) {
     remarks += '<div class="review-community-comment" data-comment-client="' + target + '">';
     remarks += '<p class="review-community-quote"><strong>' + escapeReviewHtml(comment.author) +
       (comment.mine ? "（我）" : "") + '</strong> · ' + formatScoreValue(comment.score) +
-      '：<span>' + escapeReviewHtml(comment.comment) + '</span></p>';
+      '：<span>' + escapeReviewHtml(comment.comment) + '</span>' +
+      (comment.mine ? '<button class="cloud-delete-btn" type="button" data-delete-review-comment="' + target + '">删除短评</button>' : '') + '</p>';
     if (replies.length) {
       remarks += '<div class="review-reply-list">';
       for (j = 0; j < replies.length; j++) {
@@ -2706,7 +2783,9 @@ function renderReviewCommunity(work) {
         replyAuthor = escapeReviewHtml(reply.author || "未署名");
         remarks += '<p class="review-reply-item"><strong>' + replyAuthor + '</strong>' +
           (reply.author === comment.author ? "" : ' <em>回复 ' + escapeReviewHtml(comment.author) + '</em>') +
-          '：<span>' + escapeReviewHtml(reply.text) + '</span></p>';
+          '：<span>' + escapeReviewHtml(reply.text) + '</span>' +
+          (reply.owner === reviewClientId ? '<button class="cloud-delete-btn" type="button" data-delete-reply="' + escapeReviewHtml(reply.id) +
+            '" data-delete-reply-group="' + escapeReviewHtml(work.id) + '">删除</button>' : '') + '</p>';
       }
       remarks += '</div>';
     }
@@ -3437,9 +3516,26 @@ reviewDialog.addEventListener("click", function (event) {
 });
 
 reviewCommunityComments.addEventListener("click", function (event) {
-  var toggle = event.target.closest ? event.target.closest("[data-reply-toggle]") : null,
+  var deleteCommentBtn = event.target.closest ? event.target.closest("[data-delete-review-comment]") : null,
+      deleteReplyBtn = event.target.closest ? event.target.closest("[data-delete-reply]") : null,
+      toggle = event.target.closest ? event.target.closest("[data-reply-toggle]") : null,
       target, form, textField;
-  if (!toggle || !reviewWork) return;
+  if (!reviewWork) return;
+  if (deleteCommentBtn) {
+    if (deleteMyReviewComment(reviewWork.id)) {
+      renderReviewCommunity(reviewWork);
+      if (typeof window.renderRatings === "function" && currentView === "ratings") renderRatings(getFilteredWorks());
+      scheduleCloudSync(true);
+      setReviewStatus("短评已删除，评分仍保留。", true);
+    }
+    return;
+  }
+  if (deleteReplyBtn) {
+    deleteCloudReplyFromUI(cloudReplies, deleteReplyBtn.getAttribute("data-delete-reply-group"),
+      deleteReplyBtn.getAttribute("data-delete-reply"), function () { renderReviewCommunity(reviewWork); });
+    return;
+  }
+  if (!toggle) return;
   captureReplyDraft();
   target = toggle.getAttribute("data-reply-toggle");
   if (replyUiState.target === target) {
@@ -4353,6 +4449,7 @@ initCloudReviews();
     cloudNoteReplies[noteId].push({
       id: makeNoteId(),
       target: noteId,
+      owner: getCloudReplyOwner(),
       author: author || "一位听歌的人",
       text: text.slice(0, 200),
       createdAt: Date.now()
@@ -4402,7 +4499,7 @@ initCloudReviews();
       workLabel = note.workId ? getWorkLabel(note.workId) : "";
       likeInfo = getNoteLikeInfo(note.id);
       likeCount = likeInfo.count;
-      replies = cloudNoteReplies[note.id] || [];
+      replies = (cloudNoteReplies[note.id] || []).filter(function (item) { return !item.deleted; });
       open = encounterReplyUi.noteId === note.id;
       html += '<article class="enc-note-card' + (mine ? ' is-mine' : '') + '" data-note-id="' + id + '">';
       html += '<div class="enc-note-head"><div><p class="enc-note-kicker">' +
@@ -4432,7 +4529,9 @@ initCloudReviews();
         for (j = 0; j < replies.length; j++) {
           reply = replies[j];
           replyHtml += '<p class="enc-note-reply-item"><strong>' + escapeReviewHtml(reply.author || "一位听歌的人") +
-            '</strong>：<span>' + escapeReviewHtml(reply.text) + '</span></p>';
+            '</strong>：<span>' + escapeReviewHtml(reply.text) + '</span>' +
+            (reply.owner === reviewClientId ? '<button class="cloud-delete-btn" type="button" data-delete-note-reply="' + escapeReviewHtml(reply.id) +
+              '" data-delete-note-reply-group="' + id + '">删除</button>' : '') + '</p>';
         }
         html += '<div class="enc-note-reply-list">' + replyHtml + '</div>';
       }
@@ -4559,14 +4658,16 @@ initCloudReviews();
       detailLikeBtn.setAttribute("aria-label", likeInfo.liked ? "取消点赞" : "点赞");
       detailLikeBtn.textContent = (likeInfo.liked ? "♥" : "♡") + " " + likeInfo.count;
     }
-    replies = cloudNoteReplies[note.id] || [];
+    replies = (cloudNoteReplies[note.id] || []).filter(function (item) { return !item.deleted; });
     if (detailReplyCount) detailReplyCount.textContent = replies.length + " 条回复";
     if (detailReplyList) {
       html = "";
       for (j = 0; j < replies.length; j++) {
         reply = replies[j];
         html += '<p class="enc-note-reply-item"><strong>' + escapeReviewHtml(reply.author || "一位听歌的人") +
-          '</strong>：<span>' + escapeReviewHtml(reply.text) + '</span></p>';
+          '</strong>：<span>' + escapeReviewHtml(reply.text) + '</span>' +
+          (reply.owner === reviewClientId ? '<button class="cloud-delete-btn" type="button" data-delete-note-reply="' + escapeReviewHtml(reply.id) +
+            '" data-delete-note-reply-group="' + escapeReviewHtml(note.id) + '">删除</button>' : '') + '</p>';
       }
       detailReplyList.innerHTML = html;
     }
@@ -5038,9 +5139,15 @@ initCloudReviews();
       var likeBtn = event.target.closest ? event.target.closest("[data-note-like]") : null,
           toggleBtn = event.target.closest ? event.target.closest("[data-note-reply-toggle]") : null,
           detailBtn = event.target.closest ? event.target.closest("[data-note-detail]") : null,
+          deleteReplyBtn = event.target.closest ? event.target.closest("[data-delete-note-reply]") : null,
           noteId, form;
       if (detailBtn) { openEncounterNoteDetail(detailBtn.getAttribute("data-note-detail")); return; }
       if (likeBtn) { handleNoteLike(likeBtn.getAttribute("data-note-like")); return; }
+      if (deleteReplyBtn) {
+        deleteCloudReplyFromUI(cloudNoteReplies, deleteReplyBtn.getAttribute("data-delete-note-reply-group"),
+          deleteReplyBtn.getAttribute("data-delete-note-reply"), renderEncounterCommunity);
+        return;
+      }
       if (!toggleBtn) return;
       captureEncounterReplyDraft();
       noteId = toggleBtn.getAttribute("data-note-reply-toggle");
@@ -5170,6 +5277,15 @@ initCloudReviews();
   if (detailLikeBtn) {
     detailLikeBtn.addEventListener("click", function () {
       if (activeDetailNoteId) handleNoteLike(activeDetailNoteId);
+    });
+  }
+  if (detailReplyList) {
+    detailReplyList.addEventListener("click", function (event) {
+      var deleteBtn = event.target.closest ? event.target.closest("[data-delete-note-reply]") : null;
+      if (!deleteBtn) return;
+      captureDetailReplyDraft();
+      deleteCloudReplyFromUI(cloudNoteReplies, deleteBtn.getAttribute("data-delete-note-reply-group"),
+        deleteBtn.getAttribute("data-delete-note-reply"), renderEncounterCommunity);
     });
   }
   if (detailReplyForm) {
@@ -5309,7 +5425,7 @@ initCloudReviews();
   function getSpeechReplies(speechId) {
     var list = cloudPkSpeechReplies[speechId] || [], out = [], i;
     for (i = 0; i < list.length; i++) {
-      if (list[i].target === speechId) out.push(list[i]);
+      if (!list[i].deleted && list[i].target === speechId) out.push(list[i]);
     }
     out.sort(function (a, b) { return (Number(a.createdAt) || 0) - (Number(b.createdAt) || 0); });
     return out;
@@ -5360,6 +5476,7 @@ initCloudReviews();
         '" aria-pressed="' + likeInfo.liked + '">' + (likeInfo.liked ? "♥" : "♡") + ' 点赞 ' + likeInfo.count + '</button>';
       html += '<button class="pk-speech-reply-toggle" type="button" data-pk-speech-reply-toggle="' + target +
         '" aria-expanded="' + open + '">' + (open ? "收起" : "回复") + (replies.length ? " · " + replies.length + " 条回复" : "") + '</button>';
+      html += (item.owner === reviewClientId ? '<button class="cloud-delete-btn" type="button" data-delete-speech="' + target + '">删除感言</button>' : '');
       html += '</div>';
       if (replies.length) {
         html += '<div class="pk-speech-reply-list">';
@@ -5367,7 +5484,9 @@ initCloudReviews();
           reply = replies[j];
           html += '<p class="pk-speech-reply-item"><strong>' + escapeReviewHtml(reply.author || "未署名") + '</strong>' +
             (reply.author === item.author ? "" : ' <em>回复 ' + author + '</em>') +
-            '：<span>' + escapeReviewHtml(reply.text) + '</span></p>';
+            '：<span>' + escapeReviewHtml(reply.text) + '</span>' +
+            (reply.owner === reviewClientId ? '<button class="cloud-delete-btn" type="button" data-delete-speech-reply="' + escapeReviewHtml(reply.id) +
+              '" data-delete-speech-reply-group="' + target + '">删除</button>' : '') + '</p>';
         }
         html += '</div>';
       }
@@ -5442,6 +5561,7 @@ initCloudReviews();
     cloudPkSpeechReplies[speechId].push({
       id: makeCloudItemId(),
       target: speechId,
+      owner: getCloudReplyOwner(),
       author: author || "一位听歌的人",
       text: text.slice(0, 200),
       createdAt: Date.now()
@@ -5456,8 +5576,23 @@ initCloudReviews();
   speechForm.addEventListener("submit", handleSpeechSubmit);
   speechList.addEventListener("click", function (event) {
     var likeBtn = event.target.closest ? event.target.closest("[data-pk-speech-like]") : null,
-        toggleBtn = event.target.closest ? event.target.closest("[data-pk-speech-reply-toggle]") : null;
+        toggleBtn = event.target.closest ? event.target.closest("[data-pk-speech-reply-toggle]") : null,
+        deleteSpeechBtn = event.target.closest ? event.target.closest("[data-delete-speech]") : null,
+        deleteReplyBtn = event.target.closest ? event.target.closest("[data-delete-speech-reply]") : null;
     if (likeBtn) { handleSpeechLike(likeBtn.getAttribute("data-pk-speech-like")); return; }
+    if (deleteSpeechBtn) {
+      if (deleteCloudSpeechOrShare(cloudPkSpeeches, deleteSpeechBtn.getAttribute("data-delete-speech"))) {
+        renderPkCommunity();
+        scheduleCloudSync(true);
+        showToast("获奖感言已删除，正在同步给所有人");
+      }
+      return;
+    }
+    if (deleteReplyBtn) {
+      deleteCloudReplyFromUI(cloudPkSpeechReplies, deleteReplyBtn.getAttribute("data-delete-speech-reply-group"),
+        deleteReplyBtn.getAttribute("data-delete-speech-reply"), renderPkCommunity);
+      return;
+    }
     if (!toggleBtn) return;
     captureSpeechDraft();
     var id = toggleBtn.getAttribute("data-pk-speech-reply-toggle");
@@ -6233,7 +6368,7 @@ initCloudReviews();
   function getPersonaShareReplies(shareId) {
     var list = cloudPersonaReplies[shareId] || [], out = [], i;
     for (i = 0; i < list.length; i++) {
-      if (list[i].target === shareId) out.push(list[i]);
+      if (!list[i].deleted && list[i].target === shareId) out.push(list[i]);
     }
     out.sort(function (a, b) { return (Number(a.createdAt) || 0) - (Number(b.createdAt) || 0); });
     return out;
@@ -6319,6 +6454,7 @@ initCloudReviews();
         '" aria-pressed="' + likeInfo.liked + '">' + (likeInfo.liked ? "✓ 已认同" : "✓ 认同") + ' ' + likeInfo.count + '</button>';
       listHtml += '<button class="persona-reply-toggle" type="button" data-persona-reply-toggle="' + target +
         '" aria-expanded="' + open + '">' + (open ? "收起" : "回复") + (replies.length ? " · " + replies.length + " 条回复" : "") + '</button>';
+      listHtml += (item.owner === reviewClientId ? '<button class="cloud-delete-btn" type="button" data-delete-persona-share="' + target + '">删除晒出</button>' : '');
       listHtml += '</div>';
       if (replies.length) {
         listHtml += '<div class="persona-reply-list">';
@@ -6326,7 +6462,9 @@ initCloudReviews();
           reply = replies[j];
           listHtml += '<p class="persona-reply-item"><strong>' + escapeReviewHtml(reply.author || "未署名") + '</strong>' +
             (reply.author === item.author ? "" : ' <em>回复 ' + author + '</em>') +
-            '：<span>' + escapeReviewHtml(reply.text) + '</span></p>';
+            '：<span>' + escapeReviewHtml(reply.text) + '</span>' +
+            (reply.owner === reviewClientId ? '<button class="cloud-delete-btn" type="button" data-delete-persona-reply="' + escapeReviewHtml(reply.id) +
+              '" data-delete-persona-reply-group="' + target + '">删除</button>' : '') + '</p>';
         }
         listHtml += '</div>';
       }
@@ -6413,6 +6551,7 @@ initCloudReviews();
     cloudPersonaReplies[shareId].push({
       id: makeCloudItemId(),
       target: shareId,
+      owner: getCloudReplyOwner(),
       author: author || "一位听歌的人",
       text: text.slice(0, 200),
       createdAt: Date.now()
@@ -6434,8 +6573,23 @@ initCloudReviews();
   });
   personaShareList.addEventListener("click", function (event) {
     var affirmBtn = event.target.closest ? event.target.closest("[data-persona-affirm]") : null,
-        toggleBtn = event.target.closest ? event.target.closest("[data-persona-reply-toggle]") : null;
+        toggleBtn = event.target.closest ? event.target.closest("[data-persona-reply-toggle]") : null,
+        deleteShareBtn = event.target.closest ? event.target.closest("[data-delete-persona-share]") : null,
+        deleteReplyBtn = event.target.closest ? event.target.closest("[data-delete-persona-reply]") : null;
     if (affirmBtn) { handlePersonaAffirm(affirmBtn.getAttribute("data-persona-affirm")); return; }
+    if (deleteShareBtn) {
+      if (deleteCloudSpeechOrShare(cloudPersonaShares, deleteShareBtn.getAttribute("data-delete-persona-share"))) {
+        renderPersonaCommunity();
+        scheduleCloudSync(true);
+        showToast("晒出已删除，正在同步给所有人");
+      }
+      return;
+    }
+    if (deleteReplyBtn) {
+      deleteCloudReplyFromUI(cloudPersonaReplies, deleteReplyBtn.getAttribute("data-delete-persona-reply-group"),
+        deleteReplyBtn.getAttribute("data-delete-persona-reply"), renderPersonaCommunity);
+      return;
+    }
     if (!toggleBtn) return;
     capturePersonaReplyDraft();
     var id = toggleBtn.getAttribute("data-persona-reply-toggle");

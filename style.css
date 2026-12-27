@@ -414,6 +414,8 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outlin
 .pk-status { display: grid; flex: 1; grid-template-columns: auto minmax(0, 1fr); gap: 7px 16px; align-items: center; }
 .pk-status > span { color: var(--accent); font-family: ui-monospace, monospace; font-size: 10px; font-weight: 800; letter-spacing: 0.08em; }
 .pk-status > strong { color: var(--text); font-size: 13px; font-weight: 700; line-height: 1.5; }
+.cloud-delete-btn { margin-left: 8px; padding: 1px 6px; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--muted); font-size: 11px; line-height: 1.5; cursor: pointer; vertical-align: baseline; }
+.cloud-delete-btn:hover { border-color: rgba(255, 146, 134, 0.55); color: #ff9a8f; }
 .pk-my-status { grid-column: 1 / -1; margin: 0; color: var(--muted); font-size: 12px; line-height: 1.4; }
 .pk-my-status.is-empty { color: var(--accent); }
 .pk-progress { grid-column: 1 / -1; height: 3px; overflow: hidden; border-radius: 999px; background: rgba(244, 237, 229, 0.12); }
