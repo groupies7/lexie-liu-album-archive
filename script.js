@@ -5226,25 +5226,26 @@ initCloudReviews();
 
   var speechUi = { openId: "", author: "", text: "", message: "" };
   var workSelectReady = false;
+  var speechWorkTouched = false;
   var lastPkSignature = null;
+  if (speechWork) speechWork.addEventListener("change", function () { speechWorkTouched = true; });
 
   function buildWorkSelect() {
-    var html = "", i, work, current;
+    var html = "", i, work, current, matches, myChampion;
     if (!speechWork) return;
-    if (workSelectReady) {
-      current = speechWork.value;
+    if (!workSelectReady) {
+      html = '<option value="">还没选过 PK · 手动选一张作品</option>';
+      for (i = 0; i < works.length; i++) {
+        work = works[i];
+        html += '<option value="' + escapeReviewHtml(work.id) + '">《' + escapeReviewHtml(work.title) + '》</option>';
+      }
       speechWork.innerHTML = html;
-      speechWork.value = current;
-      return;
+      workSelectReady = true;
     }
-    for (i = 0; i < works.length; i++) {
-      work = works[i];
-      html += '<option value="' + escapeReviewHtml(work.id) + '">《' + escapeReviewHtml(work.title) + '》</option>';
-    }
-    speechWork.innerHTML = html;
-    var matches = buildPkMatches(pkTournament), myChampion = matches[4] && matches[4].winnerId;
-    if (myChampion) speechWork.value = myChampion;
-    workSelectReady = true;
+    current = speechWork.value;
+    matches = buildPkMatches(pkTournament);
+    myChampion = matches[4] && matches[4].winnerId;
+    if (myChampion && !current && !speechWorkTouched) speechWork.value = myChampion;
   }
 
   function getHonorStats() {
