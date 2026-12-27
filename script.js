@@ -392,6 +392,7 @@ var STORAGE_KEY = "six-signals-favorites",
     reviewCommunityCount = document.getElementById("reviewCommunityCount"),
     reviewCommunityTracks = document.getElementById("reviewCommunityTracks"),
     reviewCommunityComments = document.getElementById("reviewCommunityComments"),
+    reviewCommunityPager = document.getElementById("reviewCommunityPager"),
     dialogReview = document.getElementById("dialogReview");
 
 var PK_STORAGE_KEY = "six-signals-pk-tournament-v2";
@@ -436,6 +437,9 @@ var currentFilter = "all",
     cloudNoteLikes = {},
     cloudNoteReplies = {},
     replyUiState = { target: "", author: "", text: "", message: "" },
+    communityCommentPage = 1,
+    communityCommentWorkId = "",
+    COMMUNITY_COMMENTS_PER_PAGE = 3,
     cloudSyncTimer = null,
     cloudSyncBusy = false,
     cloudSyncQueued = false,
@@ -2391,12 +2395,21 @@ function handleReplySubmit(form) {
 }
 
 function renderReviewCommunity(work) {
-  var stats, trackList, i, j, html = "", remarks = "", replies, reply, comment, target, open, replyAuthor, countLabel;
+  var stats, trackList, i, j, html = "", remarks = "", pager = "", replies, reply, comment, target, open, replyAuthor, countLabel,
+      totalPages, start, end, pageComments, page, lastSkipped;
   if (!reviewCommunityBox || !work) return;
+  if (communityCommentWorkId !== work.id) {
+    communityCommentWorkId = work.id;
+    communityCommentPage = 1;
+  }
   stats = getCommunityStats(work);
   if (!stats.count) {
     reviewCommunityBox.hidden = true;
     replyUiState.target = "";
+    if (reviewCommunityPager) {
+      reviewCommunityPager.innerHTML = "";
+      reviewCommunityPager.hidden = true;
+    }
     return;
   }
   captureReplyDraft();
@@ -2411,8 +2424,16 @@ function renderReviewCommunity(work) {
       '<strong>' + formatScoreValue(stats.trackAverages[i]) + '</strong></div>';
   }
   reviewCommunityTracks.innerHTML = html;
-  for (i = 0; i < stats.comments.length; i++) {
-    comment = stats.comments[i];
+
+  totalPages = Math.max(1, Math.ceil(stats.comments.length / COMMUNITY_COMMENTS_PER_PAGE));
+  communityCommentPage = Math.min(Math.max(1, communityCommentPage), totalPages);
+  page = communityCommentPage;
+  start = (page - 1) * COMMUNITY_COMMENTS_PER_PAGE;
+  end = Math.min(start + COMMUNITY_COMMENTS_PER_PAGE, stats.comments.length);
+  pageComments = stats.comments.slice(start, end);
+
+  for (i = 0; i < pageComments.length; i++) {
+    comment = pageComments[i];
     target = escapeReviewHtml(comment.clientId);
     replies = getWorkReplies(work.id, comment.clientId);
     open = replyUiState.target === comment.clientId;
@@ -2448,6 +2469,32 @@ function renderReviewCommunity(work) {
     remarks += '</div>';
   }
   reviewCommunityComments.innerHTML = remarks;
+
+  if (!reviewCommunityPager) return;
+  if (totalPages <= 1) {
+    reviewCommunityPager.innerHTML = "";
+    reviewCommunityPager.hidden = true;
+    return;
+  }
+  reviewCommunityPager.hidden = false;
+  pager += '<span class="review-community-pager-info">共 ' + stats.comments.length + ' 条短评 · 第 ' + page + ' / ' + totalPages + ' 页</span>';
+  pager += '<div class="review-community-pager-btns">';
+  pager += '<button class="review-community-page-btn" type="button" data-community-page="' + (page - 1) + '"' +
+    (page === 1 ? ' disabled aria-disabled="true"' : '') + '>上一页</button>';
+  lastSkipped = 0;
+  for (i = 1; i <= totalPages; i++) {
+    if (totalPages > 7 && i > 2 && i < totalPages - 1 && Math.abs(i - page) > 1) {
+      if (lastSkipped !== i - 1) pager += '<span class="review-community-pager-dots">…</span>';
+      lastSkipped = i;
+      continue;
+    }
+    pager += '<button class="review-community-page-btn' + (i === page ? ' is-active' : '') +
+      '" type="button" data-community-page="' + i + '"' + (i === page ? ' aria-current="page"' : '') + '>' + i + '</button>';
+  }
+  pager += '<button class="review-community-page-btn" type="button" data-community-page="' + (page + 1) + '"' +
+    (page === totalPages ? ' disabled aria-disabled="true"' : '') + '>下一页</button>';
+  pager += '</div>';
+  reviewCommunityPager.innerHTML = pager;
 }
 
 function updateReviewUI(animate) {
@@ -2965,12 +3012,12 @@ function renderRatings(list) {
     scoreMarkup = rated
       ? (bestNew ? RATING_CROWN_SVG : "") + '<span>' + score.toFixed(2) + '</span>'
       : '<span>未评</span>';
-    if (stats.comments.length) {
-      replyCount = getWorkReplies(work.id, stats.comments[0].clientId).length;
-      commentText = stats.comments[0].author + "：" + stats.comments[0].comment.replace(/\s+/g, " ").slice(0, 80) +
+    if (mine !== null && review && review.comment && review.comment.trim()) {
+      replyCount = getWorkReplies(work.id, reviewClientId).length;
+      commentText = "我的短评：" + review.comment.trim().replace(/\s+/g, " ").slice(0, 80) +
         (replyCount ? " · " + replyCount + " 条回复" : "");
     } else {
-      commentText = rated ? "还没有短评，点击补充。" : "还没有评分，点击开始打分。";
+      commentText = mine !== null ? "还没有写短评，点击补充。" : "还没有评分，点击开始打分。";
     }
     openLabel = mine !== null ? "查看" : "打分";
     barLabel = stats.count > 0
@@ -3167,9 +3214,21 @@ reviewCommunityComments.addEventListener("submit", function (event) {
   handleReplySubmit(form);
 });
 
+if (reviewCommunityPager) {
+  reviewCommunityPager.addEventListener("click", function (event) {
+    var btn = event.target.closest ? event.target.closest("[data-community-page]") : null;
+    if (!btn || btn.disabled || !reviewWork) return;
+    captureReplyDraft();
+    communityCommentPage = Number(btn.getAttribute("data-community-page")) || 1;
+    renderReviewCommunity(reviewWork);
+  });
+}
+
 reviewDialog.addEventListener("close", function () {
   var finishedWork = reviewWork, action = pendingReviewAction;
   pendingReviewAction = null;
+  communityCommentPage = 1;
+  communityCommentWorkId = "";
   replyUiState.target = "";
   replyUiState.text = "";
   replyUiState.message = "";
