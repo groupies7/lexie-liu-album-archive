@@ -2349,12 +2349,12 @@ function cloudRequestWithTimeout(url, options, timeoutMs) {
 
 function cloudFetchReviews() {
   return cloudRequestWithTimeout(CLOUD_REVIEW_URL + "?t=" + Date.now(),
-    { method: "GET", cache: "no-store" }, 12000).then(function (data) {
+    { method: "GET", cache: "no-store" }, 15000).then(function (data) {
     return normalizeCloudData(data);
   }).catch(function (error) {
     console.warn("云端读取超时，正在重试", error);
     return cloudRequestWithTimeout(CLOUD_REVIEW_URL + "?t=" + Date.now(),
-      { method: "GET", cache: "no-store" }, 15000).then(function (data) {
+      { method: "GET", cache: "no-store" }, 20000).then(function (data) {
       return normalizeCloudData(data);
     });
   });
@@ -2376,7 +2376,7 @@ function cloudWriteReviews(payload) {
     cache: "no-store",
     headers: { "Content-Type": "application/json", "X-Bin-Key": CLOUD_REVIEW_KEY },
     body: body
-  }, 15000);
+  }, 25000);
 }
 
 function syncLocalReviewsToCloud() {
@@ -2580,25 +2580,33 @@ function cloudSync(options) {
   options = options || {};
   if (cloudSyncBusy) { cloudSyncQueued = true; return Promise.resolve(); }
   cloudSyncBusy = true;
-  setCloudSyncStatus("syncing", "正在同步到云端，所有人可见…");
+  setCloudSyncStatus("syncing", options.readOnly ? "正在读取云端内容…" : "正在同步到云端，所有人可见…");
 
-  return cloudFetchReviews().then(function (remote) {
+  var chain = cloudFetchReviews().then(function (remote) {
+    if (options.readOnly) {
+      applyRemoteCloudData(remote);
+      pruneOldTombstones();
+      return;
+    }
     var remoteHadContent = cloudDataHasContent(remote);
     var beforeStamp = Number(remote.updatedAt) || 0;
     applyRemoteCloudData(remote);
     syncLocalReviewsToCloud();
     syncLocalPkToCloud();
     pruneOldTombstones();
-    return cloudFetchReviews().then(function (latest) {
-      if ((Number(latest.updatedAt) || 0) > beforeStamp) {
-        applyRemoteCloudData(latest);
-        syncLocalReviewsToCloud();
-        syncLocalPkToCloud();
-        pruneOldTombstones();
-      }
-    }).catch(function (error) {
-      console.warn("云端写入前复查失败，继续按已合并快照写入", error);
-    }).then(function () {
+    var verify = options.verify
+      ? cloudFetchReviews().then(function (latest) {
+          if ((Number(latest.updatedAt) || 0) > beforeStamp) {
+            applyRemoteCloudData(latest);
+            syncLocalReviewsToCloud();
+            syncLocalPkToCloud();
+            pruneOldTombstones();
+          }
+        }).catch(function (error) {
+          console.warn("云端写入前复查失败，继续按已合并快照写入", error);
+        })
+      : Promise.resolve();
+    return verify.then(function () {
       var payload = buildCloudPayload();
       if (remoteHadContent && !cloudDataHasContent(payload)) {
         throw new Error("云端数据保护：拒绝用空快照覆盖非空云端");
@@ -2620,14 +2628,15 @@ function cloudSync(options) {
       cloudSync({ silent: true });
     }
   });
+  return chain;
 }
 
 function scheduleCloudSync(immediate) {
   window.clearTimeout(cloudSyncTimer);
   if (immediate) {
-    cloudSync({ silent: false });
+    cloudSync({ silent: false, verify: true });
   } else {
-    cloudSyncTimer = window.setTimeout(function () { cloudSync({ silent: true }); }, 900);
+    cloudSyncTimer = window.setTimeout(function () { cloudSync({ silent: true, verify: false }); }, 900);
   }
 }
 
@@ -2644,7 +2653,7 @@ function pollCloudReviews() {
 
 function initCloudReviews() {
   reviewClientId = loadReviewClientId();
-  cloudSync({ silent: true });
+  cloudSync({ silent: true, readOnly: true });
   window.setInterval(pollCloudReviews, CLOUD_SYNC_INTERVAL);
   window.addEventListener("focus", pollCloudReviews);
   document.addEventListener("visibilitychange", function () {
