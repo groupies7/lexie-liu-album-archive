@@ -242,6 +242,7 @@
         <p class="eyebrow">CHAPTERS 01—06</p>
         <h2>六张作品介绍</h2>
         <p>可以搜索作品名称或关键词，也可以按类型筛选。</p>
+        <p class="rating-status" id="ratingStatus" aria-live="polite"></p>
 
         <div class="view-switch" role="group" aria-label="作品展示方式">
           <button class="view-button active" type="button" data-view="grid" aria-pressed="true">卡片</button>
@@ -510,7 +511,8 @@
                 <path d="M5 33 2.5 11l15.5 8.5L32 4l14 15.5L61.5 11 59 33H5Zm3.5-6h47l-1.4-13.2-13.6 7.4L32 9.5 23.5 21.2 9.9 13.8 8.5 27Z"/>
                 <path d="M8 35h48v4H8z"/>
               </svg>
-              <span class="review-score" id="reviewAlbumScore" aria-live="polite">0.0</span>
+              <span class="review-score" id="reviewAlbumScore" aria-live="polite">—</span>
+              <p class="review-score-label" id="reviewScoreLabel">尚未评分</p>
               <p class="review-bestnew-label" id="reviewBestNewLabel">BEST NEW MUSIC</p>
             </div>
           </div>

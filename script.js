@@ -287,6 +287,7 @@ var STORAGE_KEY = "six-signals-favorites",
     filters = document.getElementById("filters"),
     filterForm = document.getElementById("filterForm"),
     resultCount = document.getElementById("resultCount"),
+    ratingStatus = document.getElementById("ratingStatus"),
     favCount = document.getElementById("favCount"),
     randomPick = document.getElementById("randomPick"),
     randomDialog = document.getElementById("randomDialog"),
@@ -372,6 +373,7 @@ var STORAGE_KEY = "six-signals-favorites",
     reviewCover = document.getElementById("reviewCover"),
     reviewScoreDisplay = document.getElementById("reviewScoreDisplay"),
     reviewAlbumScore = document.getElementById("reviewAlbumScore"),
+    reviewScoreLabel = document.getElementById("reviewScoreLabel"),
     reviewAuthorInput = document.getElementById("reviewAuthorInput"),
     reviewBestNewToggle = document.getElementById("reviewBestNewToggle"),
     reviewListenBtn = document.getElementById("reviewListenBtn"),
@@ -1548,12 +1550,30 @@ function getFilteredWorks() {
   return list;
 }
 
+function getMyRatedWorkCount() {
+  var i, count = 0;
+  for (i = 0; i < works.length; i++) {
+    if (getReviewScore(peekWorkReview(works[i])) !== null) count++;
+  }
+  return count;
+}
+
+function renderRatingStatus() {
+  var mine = getMyRatedWorkCount();
+  if (!ratingStatus) return;
+  ratingStatus.classList.toggle("is-rated", mine > 0);
+  ratingStatus.textContent = mine === 0
+    ? "你还没有打分 · 卡片与榜单上的分数是大家的平均分，点「打分」开始评"
+    : "你已给 " + mine + " / " + works.length + " 张作品打分 · 卡片角标是大家的平均分，按钮里显示你的分数";
+}
+
 function renderWorks() {
   var keyword = searchInput.value.trim().toLowerCase(),
       list = getFilteredWorks(),
       html = "",
       i, work, collected, coverPosition, savedReview, score, rated, bestNew, stats, communityScore, displayScore;
 
+  renderRatingStatus();
   resultCount.textContent = "显示 " + list.length + " / " + works.length + " 张作品";
   favCount.textContent = favorites.length;
   updatePosterStudio();
@@ -1591,7 +1611,10 @@ function renderWorks() {
       '; --cover-position:' + coverPosition + ';">';
     html += '<div class="cover"><small>CHAPTER ' + work.chapter + '</small><strong>' + work.title + '</strong>';
     if (displayScore !== null) {
-      html += '<span class="card-score' + (bestNew ? ' is-best-new' : '') + '" aria-label="社区均分 ' + formatScoreValue(displayScore) + ' 分' + (stats.count ? '，' + stats.count + ' 人评分' : '') + (rated ? '，我的评分 ' + formatScoreValue(score) + ' 分' : '') + (bestNew ? '，Best New Music' : '') + '">' +
+      html += '<span class="card-score ' + (communityScore !== null ? 'is-community' : 'is-mine') + (bestNew ? ' is-best-new' : '') + '" aria-label="' +
+        (communityScore !== null ? '大家平均分 ' : '我的评分 ') + formatScoreValue(displayScore) + ' 分' +
+        (stats.count ? '，' + stats.count + ' 人评分' : '') + (rated ? '，我的评分 ' + formatScoreValue(score) + ' 分' : '') +
+        (bestNew ? '，Best New Music' : '') + '">' +
         (bestNew ? RATING_CROWN_SVG : '') + '<span>' + formatScoreValue(displayScore) + '</span></span>';
     }
     html += '</div>';
@@ -2303,7 +2326,8 @@ function updateReviewUI(animate) {
   rated = getRatedTrackCount(review);
   total = trackList.length;
 
-  reviewAlbumScore.textContent = display;
+  reviewAlbumScore.textContent = score === null ? "—" : display;
+  reviewScoreLabel.textContent = score === null ? "尚未评分" : "我的评分";
   reviewScoreDisplay.classList.toggle("is-best-new", Boolean(review.bestNew && score !== null));
   reviewBestNewToggle.setAttribute("aria-pressed", String(Boolean(review.bestNew)));
   reviewProgress.textContent = "已评 " + rated + " / " + total + " 首";
@@ -2311,7 +2335,7 @@ function updateReviewUI(animate) {
   reviewSaveBtn.title = rated === 0 ? "先给至少一首曲目打分" : "保存评分";
 
   if (rated === 0) {
-    reviewSummaryLine.textContent = "还没有评分，先从一首曲目开始吧。";
+    reviewSummaryLine.textContent = "你还没有给这张作品打分，先从一首曲目开始吧。下面显示的是大家的评分。";
   } else {
     for (i = 0; i < review.tracks.length; i++) {
       if (review.tracks[i] > highest) {
@@ -2322,7 +2346,7 @@ function updateReviewUI(animate) {
     reviewSummaryLine.innerHTML = "专辑平均分 <strong>" + display + "</strong> / 10 · 已评 " + rated + " 首 · 单曲最高 <strong>" + highest.toFixed(1) + "</strong>（" + escapeReviewHtml(bestTrack) + "）";
   }
 
-  reviewTopbarMeta.textContent = score === null ? "COMMUNITY REVIEW" : "MY SCORE " + display;
+  reviewTopbarMeta.textContent = score === null ? "未评分 · 可查看大家的分" : "我的评分 " + display;
 
   renderReviewCommunity(work);
 
@@ -2762,7 +2786,7 @@ function getRatingsSummary(list) {
 }
 
 function renderRatings(list) {
-  var summary = getRatingsSummary(list), entries = [], html = "", i, work, review, stats, score, mine, rated, bestNew, scoreMarkup, commentText, openLabel, barLabel, replyCount;
+  var summary = getRatingsSummary(list), entries = [], html = "", i, work, review, stats, score, mine, rated, bestNew, scoreMarkup, commentText, openLabel, barLabel, replyCount, mineTag, chipKind;
 
   if (!ratingsList) return;
   ratingsAverage.textContent = summary.average === null ? "—" : summary.average.toFixed(2);
@@ -2816,17 +2840,21 @@ function renderRatings(list) {
     }
     openLabel = mine !== null ? "查看" : "打分";
     barLabel = stats.count > 0
-      ? stats.count + " 人评分" + (mine !== null ? " · 我的 " + formatScoreValue(mine) : "")
+      ? stats.count + " 人评分" + (mine !== null ? " · 含我" : "")
       : "尚未评分";
+    mineTag = mine !== null
+      ? '<span class="rating-mine-tag is-rated">我评 ' + formatScoreValue(mine) + '</span>'
+      : '<span class="rating-mine-tag">我还没评</span>';
+    chipKind = stats.count > 0 ? "is-community" : "is-mine";
 
     html += '<article class="rating-row' + (bestNew ? ' is-best-new' : '') + '" data-rating-id="' + escapeReviewHtml(work.id) + '">';
     html += '<span class="rating-rank">' + ("0" + (i + 1)).slice(-2) + '</span>';
     html += '<img class="rating-cover" src="' + work.cover + '" alt="" decoding="async">';
-    html += '<div class="rating-copy"><p class="rating-meta">' + work.date + ' · ' + work.typeText + '</p><h4>' + escapeReviewHtml(work.title) + '</h4>';
+    html += '<div class="rating-copy"><p class="rating-meta">' + work.date + ' · ' + work.typeText + ' ' + mineTag + '</p><h4>' + escapeReviewHtml(work.title) + '</h4>';
     html += '<p class="rating-comment">' + escapeReviewHtml(commentText) + '</p></div>';
     html += '<div class="rating-bar-wrap"><div class="rating-bar"><i style="width:' + (rated ? (score * 10) : 0) + '%"></i></div><small>' + (bestNew ? "BEST NEW MUSIC · " : "") + escapeReviewHtml(barLabel) + '</small></div>';
-    html += '<span class="rating-score-chip' + (bestNew ? ' is-best-new' : '') + (rated ? '' : ' is-empty') + '">' + scoreMarkup + '</span>';
-    html += '<button class="rating-open-btn" type="button" data-action="open-rating" data-id="' + escapeReviewHtml(work.id) + '" aria-label="' + (rated ? "查看《" + escapeReviewHtml(work.title) + "》的社区评分" : "给《" + escapeReviewHtml(work.title) + "》打分") + '">' + openLabel + '</button>';
+    html += '<span class="rating-score-chip ' + chipKind + (bestNew ? ' is-best-new' : '') + (rated ? '' : ' is-empty') + '" aria-label="' + (chipKind === 'is-community' ? '大家平均分 ' : '我的评分 ') + (rated ? score.toFixed(2) : '未评') + '">' + scoreMarkup + '</span>';
+    html += '<button class="rating-open-btn" type="button" data-action="open-rating" data-id="' + escapeReviewHtml(work.id) + '" aria-label="' + (mine !== null ? "查看《" + escapeReviewHtml(work.title) + "》的评分与我的评分" : "给《" + escapeReviewHtml(work.title) + "》打分") + '">' + openLabel + '</button>';
     html += '</article>';
   }
   ratingsList.innerHTML = html;
