@@ -353,6 +353,7 @@ var STORAGE_KEY = "six-signals-favorites",
     compareSummary = document.getElementById("compareSummary"),
     compareRound = document.getElementById("compareRound"),
     compareStatusText = document.getElementById("compareStatusText"),
+    pkMyStatus = document.getElementById("pkMyStatus"),
     compareProgress = document.getElementById("compareProgress"),
     pkBracket = document.getElementById("pkBracket"),
     undoCompare = document.getElementById("undoCompare"),
@@ -396,6 +397,21 @@ var STORAGE_KEY = "six-signals-favorites",
     dialogReview = document.getElementById("dialogReview");
 
 var PK_STORAGE_KEY = "six-signals-pk-tournament-v2";
+function getPkStorageKey() {
+  return PK_STORAGE_KEY + "::" + loadReviewClientId();
+}
+function clearOtherPkStorage() {
+  var current = getPkStorageKey(), i, key;
+  try {
+    localStorage.removeItem(PK_STORAGE_KEY);
+    for (i = localStorage.length - 1; i >= 0; i--) {
+      key = localStorage.key(i);
+      if (key && key !== current && key.indexOf(PK_STORAGE_KEY + "::") === 0) {
+        localStorage.removeItem(key);
+      }
+    }
+  } catch (error) {}
+}
 var PK_ROUND_INFO = {
   qf: { short: "首轮", en: "QUARTERFINAL", prompt: "第一耳直觉：哪张更让你想点开？", weight: 1, action: "选它晋级" },
   sf: { short: "半决赛", en: "SEMIFINAL", prompt: "耐听测试：今晚只能循环一张，你选谁？", weight: 2, action: "送它进决赛" },
@@ -1179,9 +1195,10 @@ function buildPkMatches(tournament) {
 }
 
 function loadPkTournament() {
-  var saved = null, seeds, winners = [], i, participants, winnerId;
-  try { saved = JSON.parse(localStorage.getItem(PK_STORAGE_KEY) || "null"); } catch (error) { saved = null; }
-  if (!saved || saved.version !== 2) return createPkTournament();
+  var clientId = loadReviewClientId(), saved = null, seeds, winners = [], i, participants, winnerId;
+  clearOtherPkStorage();
+  try { saved = JSON.parse(localStorage.getItem(getPkStorageKey()) || "null"); } catch (error) { saved = null; }
+  if (!saved || saved.version !== 2 || saved.owner !== clientId) return createPkTournament();
   seeds = normalizePkSeeds(saved.seeds);
   if (!Array.isArray(saved.winners)) saved.winners = [];
   for (i = 0; i < PK_MATCH_DEFS.length; i++) {
@@ -1195,7 +1212,13 @@ function loadPkTournament() {
 
 function savePkTournament() {
   try {
-    localStorage.setItem(PK_STORAGE_KEY, JSON.stringify(pkTournament));
+    clearOtherPkStorage();
+    localStorage.setItem(getPkStorageKey(), JSON.stringify({
+      version: 2,
+      owner: reviewClientId || loadReviewClientId(),
+      seeds: pkTournament.seeds,
+      winners: pkTournament.winners
+    }));
   } catch (error) {
     console.warn("PK 状态保存失败", error);
   }
@@ -1430,6 +1453,19 @@ function renderCompare() {
   pkBracket.innerHTML = buildPkBracket(matches, currentIndex);
   undoCompare.hidden = completed === 0;
   restartCompare.textContent = completed === total ? "再抽一届" : "重新抽签";
+  if (pkMyStatus) {
+    if (completed === 0) {
+      pkMyStatus.textContent = "你还没选过 PK · 这是为你抽好的本届签表";
+      pkMyStatus.classList.add("is-empty");
+    } else if (completed < total) {
+      pkMyStatus.textContent = "你的 PK 进度：" + completed + " / " + total + " 场 · 只保留你自己的选择";
+      pkMyStatus.classList.remove("is-empty");
+    } else {
+      var myChampion = findWork(matches[4] && matches[4].winnerId);
+      pkMyStatus.textContent = "你的 PK 已完成 · 冠军《" + (myChampion ? myChampion.title : "—") + "》";
+      pkMyStatus.classList.remove("is-empty");
+    }
+  }
   if (currentIndex === -1) {
     compareRound.textContent = "FINAL · " + total + " / " + total;
     compareStatusText.textContent = "五场取舍完成，点击「生成冠军海报」即可保存结果";

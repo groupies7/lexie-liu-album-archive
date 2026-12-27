@@ -414,6 +414,8 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outlin
 .pk-status { display: grid; flex: 1; grid-template-columns: auto minmax(0, 1fr); gap: 7px 16px; align-items: center; }
 .pk-status > span { color: var(--accent); font-family: ui-monospace, monospace; font-size: 10px; font-weight: 800; letter-spacing: 0.08em; }
 .pk-status > strong { color: var(--text); font-size: 13px; font-weight: 700; line-height: 1.5; }
+.pk-my-status { grid-column: 1 / -1; margin: 0; color: var(--muted); font-size: 12px; line-height: 1.4; }
+.pk-my-status.is-empty { color: var(--accent); }
 .pk-progress { grid-column: 1 / -1; height: 3px; overflow: hidden; border-radius: 999px; background: rgba(244, 237, 229, 0.12); }
 .pk-progress i { display: block; width: 0; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--accent), #fff1df); transition: width 0.25s ease; }
 .pk-control-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
