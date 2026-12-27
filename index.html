@@ -108,7 +108,7 @@
           <p class="eyebrow">ENCOUNTER NOTE · 私人手记</p>
           <h2 id="encounterTitle">我与刘柏辛的相遇</h2>
         </div>
-        <p>从第一次点开播放键，到某句歌词恰好落在心上——把那一刻写下来。手记只保存在你的浏览器里，不会上传到网络。</p>
+        <p>从第一次点开播放键，到某句歌词恰好落在心上——把那一刻写下来。发布后所有人都能看到，也可以点赞和回复。</p>
       </div>
 
       <div class="encounter-shell">
@@ -192,11 +192,13 @@
 
           <div class="encounter-actions">
             <button class="encounter-btn encounter-btn--primary" id="encounterSaveBtn" type="submit">保存这段相遇</button>
+            <button class="encounter-btn encounter-btn--publish" id="encounterPublishBtn" type="button">发布到大家的手记</button>
+            <button class="encounter-btn encounter-btn--unpublish" id="encounterUnpublishBtn" type="button" hidden>撤回发布</button>
             <button class="encounter-btn encounter-btn--card" id="encounterCardBtn" type="button">生成相遇卡片</button>
             <button class="encounter-btn encounter-btn--secondary" id="encounterCopyBtn" type="button">复制文字</button>
             <button class="encounter-btn encounter-btn--clear" id="encounterClearBtn" type="button">清空重写</button>
           </div>
-          <p class="encounter-status" id="encounterStatus" role="status" aria-live="polite">手记只保存在当前浏览器，不会上传到网络。</p>
+          <p class="encounter-status" id="encounterStatus" role="status" aria-live="polite">保存后可选择发布到云端，让所有人看到、点赞与回复。</p>
         </form>
 
         <aside class="encounter-preview" aria-label="相遇手记实时预览，选择作品后背景会切换为对应专辑封面">
@@ -234,6 +236,21 @@
             <span id="encounterPreviewWhen">写于此刻</span>
           </footer>
         </aside>
+      </div>
+
+      <div class="encounter-community" id="encounterCommunity" hidden>
+        <div class="encounter-community-head">
+          <div>
+            <p class="eyebrow">COMMUNITY NOTES</p>
+            <h3>大家的手记</h3>
+            <p id="encounterCommunityCount">0 篇手记 · 所有人可见、可点赞和回复</p>
+          </div>
+          <div class="encounter-community-sort" role="group" aria-label="手记排序">
+            <button type="button" data-encounter-sort="latest" class="is-active" aria-pressed="true">最新</button>
+            <button type="button" data-encounter-sort="likes" aria-pressed="false">最多赞</button>
+          </div>
+        </div>
+        <div class="encounter-community-list" id="encounterCommunityList"></div>
       </div>
     </section>
 

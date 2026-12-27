@@ -432,6 +432,9 @@ var currentFilter = "all",
     reviewClientId = "",
     cloudSubmissions = {},
     cloudReplies = {},
+    cloudNotes = {},
+    cloudNoteLikes = {},
+    cloudNoteReplies = {},
     replyUiState = { target: "", author: "", text: "", message: "" },
     cloudSyncTimer = null,
     cloudSyncBusy = false,
@@ -1776,6 +1779,31 @@ function normalizeCloudReplies(data) {
   return result;
 }
 
+function normalizeNoteReplies(data) {
+  var result = {}, noteId, list, i, item, clean;
+  if (!data || typeof data !== "object") return result;
+  for (noteId in data) {
+    if (!Object.prototype.hasOwnProperty.call(data, noteId) || !(data[noteId] instanceof Array)) continue;
+    list = data[noteId].slice(0, 100);
+    for (i = 0; i < list.length; i++) {
+      item = list[i];
+      if (!item || typeof item !== "object") continue;
+      if (typeof item.id !== "string" || !item.id || typeof item.target !== "string" || !item.target) continue;
+      if (typeof item.text !== "string" || !item.text.trim()) continue;
+      clean = {
+        id: item.id.slice(0, 60),
+        target: item.target.slice(0, 80),
+        author: typeof item.author === "string" ? item.author.slice(0, 20) : "",
+        text: item.text.trim().slice(0, 200),
+        createdAt: Number(item.createdAt) || 0
+      };
+      if (!result[noteId]) result[noteId] = [];
+      result[noteId].push(clean);
+    }
+  }
+  return result;
+}
+
 function mergeCloudReplies(target, source) {
   var workId, list, i, j, item, found, changed = false;
   if (!source || typeof source !== "object") return false;
@@ -1804,8 +1832,95 @@ function mergeCloudReplies(target, source) {
   return changed;
 }
 
+function normalizeCloudNotes(data) {
+  var result = {}, id, item, workId;
+  if (!data || typeof data !== "object") return result;
+  for (id in data) {
+    if (!Object.prototype.hasOwnProperty.call(data, id)) continue;
+    item = data[id];
+    if (!item || typeof item !== "object") continue;
+    if (item.deleted) {
+      result[id] = { id: id.slice(0, 60), owner: typeof item.owner === "string" ? item.owner.slice(0, 80) : "", deleted: true, updatedAt: Number(item.updatedAt) || 0 };
+      continue;
+    }
+    if (typeof item.story !== "string" || !item.story.trim()) continue;
+    workId = typeof item.workId === "string" ? item.workId : "";
+    if (workId && !findWork(workId)) workId = "";
+    result[id] = {
+      id: id.slice(0, 60),
+      owner: typeof item.owner === "string" ? item.owner.slice(0, 80) : "",
+      title: typeof item.title === "string" ? item.title.trim().slice(0, 30) : "",
+      author: typeof item.author === "string" ? item.author.trim().slice(0, 20) : "",
+      when: typeof item.when === "string" ? item.when.trim().slice(0, 24) : "",
+      workId: workId,
+      quote: typeof item.quote === "string" ? item.quote.trim().slice(0, 80) : "",
+      moods: item.moods instanceof Array ? item.moods.slice(0, 3).map(function (m) { return String(m).slice(0, 12); }) : [],
+      story: item.story.trim().slice(0, 500),
+      createdAt: Number(item.createdAt) || 0,
+      updatedAt: Number(item.updatedAt) || 0
+    };
+  }
+  return result;
+}
+
+function normalizeCloudNoteLikes(data) {
+  var result = {}, id, bucket, clientId, value, time;
+  if (!data || typeof data !== "object") return result;
+  for (id in data) {
+    if (!Object.prototype.hasOwnProperty.call(data, id)) continue;
+    bucket = data[id];
+    if (!bucket || typeof bucket !== "object") continue;
+    result[id] = {};
+    for (clientId in bucket) {
+      if (!Object.prototype.hasOwnProperty.call(bucket, clientId) || !clientId) continue;
+      value = bucket[clientId];
+      if (value && typeof value === "object") {
+        time = Number(value.t) || 0;
+        result[id][clientId.slice(0, 80)] = { v: value.v ? 1 : 0, t: time };
+      } else {
+        result[id][clientId.slice(0, 80)] = { v: 1, t: Number(value) || 0 };
+      }
+    }
+  }
+  return result;
+}
+
+function mergeCloudNotes(target, source) {
+  var id, incoming, existing, changed = false;
+  if (!source || typeof source !== "object") return false;
+  for (id in source) {
+    if (!Object.prototype.hasOwnProperty.call(source, id)) continue;
+    incoming = source[id];
+    existing = target[id];
+    if (!existing || (Number(incoming.updatedAt) || 0) > (Number(existing.updatedAt) || 0)) {
+      target[id] = incoming;
+      changed = true;
+    }
+  }
+  return changed;
+}
+
+function mergeCloudNoteLikes(target, source) {
+  var id, clientId, incoming, existing, changed = false;
+  if (!source || typeof source !== "object") return false;
+  for (id in source) {
+    if (!Object.prototype.hasOwnProperty.call(source, id) || !source[id] || typeof source[id] !== "object") continue;
+    if (!target[id]) { target[id] = {}; changed = true; }
+    for (clientId in source[id]) {
+      if (!Object.prototype.hasOwnProperty.call(source[id], clientId)) continue;
+      incoming = source[id][clientId];
+      existing = target[id][clientId];
+      if (!existing || (Number(incoming.t) || 0) > (Number(existing.t) || 0)) {
+        target[id][clientId] = incoming;
+        changed = true;
+      }
+    }
+  }
+  return changed;
+}
+
 function normalizeCloudData(data) {
-  var result = { version: 1, updatedAt: 0, submissions: {}, replies: {} }, workId, clientId, entry, work, tracks, i, value;
+  var result = { version: 1, updatedAt: 0, submissions: {}, replies: {}, notes: {}, noteLikes: {}, noteReplies: {} }, workId, clientId, entry, work, tracks, i, value;
   if (!data || typeof data !== "object" || !data.submissions || typeof data.submissions !== "object") return result;
   for (workId in data.submissions) {
     if (!Object.prototype.hasOwnProperty.call(data.submissions, workId)) continue;
@@ -1832,6 +1947,9 @@ function normalizeCloudData(data) {
   }
   result.updatedAt = Number(data.updatedAt) || 0;
   result.replies = normalizeCloudReplies(data.replies);
+  result.notes = normalizeCloudNotes(data.notes);
+  result.noteLikes = normalizeCloudNoteLikes(data.noteLikes);
+  result.noteReplies = normalizeNoteReplies(data.noteReplies);
   return result;
 }
 
@@ -1918,12 +2036,24 @@ function cloudSync(options) {
   return cloudFetchReviews().then(function (remote) {
     mergeCloudSubmissions(cloudSubmissions, remote.submissions);
     mergeCloudReplies(cloudReplies, remote.replies);
+    mergeCloudNotes(cloudNotes, remote.notes);
+    mergeCloudNoteLikes(cloudNoteLikes, remote.noteLikes);
+    mergeCloudReplies(cloudNoteReplies, remote.noteReplies);
+    for (var noteId in cloudNotes) {
+      if (Object.prototype.hasOwnProperty.call(cloudNotes, noteId) && cloudNotes[noteId].deleted) {
+        delete cloudNoteLikes[noteId];
+        delete cloudNoteReplies[noteId];
+      }
+    }
     syncLocalReviewsToCloud();
     return cloudWriteReviews({
       version: 1,
       updatedAt: Date.now(),
       submissions: cloudSubmissions,
-      replies: cloudReplies
+      replies: cloudReplies,
+      notes: cloudNotes,
+      noteLikes: cloudNoteLikes,
+      noteReplies: cloudNoteReplies
     });
   }).then(function () {
     var time = new Date(), pad = function (n) { return n < 10 ? "0" + n : String(n); };
@@ -1956,6 +2086,9 @@ function pollCloudReviews() {
   cloudFetchReviews().then(function (remote) {
     var changed = mergeCloudSubmissions(cloudSubmissions, remote.submissions);
     if (mergeCloudReplies(cloudReplies, remote.replies)) changed = true;
+    if (mergeCloudNotes(cloudNotes, remote.notes)) changed = true;
+    if (mergeCloudNoteLikes(cloudNoteLikes, remote.noteLikes)) changed = true;
+    if (mergeCloudReplies(cloudNoteReplies, remote.noteReplies)) changed = true;
     if (changed) renderAllRatingViews();
   }).catch(function (error) {
     console.warn("云端评分拉取失败", error);
@@ -2028,6 +2161,7 @@ function renderAllRatingViews() {
   if (currentView === "ratings") renderRatings(getFilteredWorks());
   if (currentView === "compare") renderCompare();
   if (reviewDialog && reviewDialog.open && reviewWork) updateReviewUI(false);
+  if (typeof window.renderEncounterCommunity === "function") window.renderEncounterCommunity();
 }
 
 function loadReviews() {
@@ -3318,6 +3452,12 @@ initCloudReviews();
       quoteInput = document.getElementById("encounterQuoteInput"),
       charCount = document.getElementById("encounterCharCount"),
       saveBtn = document.getElementById("encounterSaveBtn"),
+      publishBtn = document.getElementById("encounterPublishBtn"),
+      unpublishBtn = document.getElementById("encounterUnpublishBtn"),
+      communityBox = document.getElementById("encounterCommunity"),
+      communityList = document.getElementById("encounterCommunityList"),
+      communityCount = document.getElementById("encounterCommunityCount"),
+      sortButtons = document.querySelectorAll("[data-encounter-sort]"),
       cardBtn = document.getElementById("encounterCardBtn"),
       copyBtn = document.getElementById("encounterCopyBtn"),
       clearBtn = document.getElementById("encounterClearBtn"),
@@ -3349,8 +3489,11 @@ initCloudReviews();
 
   if (!section || !form || !titleInput || !authorInput || !whenInput || !workInput || !storyInput || !quoteInput || !saveBtn || !preview || !previewBody) return;
 
-  var defaultStatus = "手记只保存在当前浏览器，不会上传到网络。",
+  var defaultStatus = "保存后可选择发布到云端，让所有人看到、点赞与回复。",
       savedNote = loadNote(),
+      myPublishedNoteId = "",
+      encounterSort = "latest",
+      encounterReplyUi = { noteId: "", author: "", text: "", message: "" },
       previewMode = loadPreviewMode(),
       workButtons = [],
       saveButtonTimer = null,
@@ -3658,6 +3801,7 @@ initCloudReviews();
     if (draft.when) previewWhen.textContent = "写于 " + draft.when;
     else if (isSaved && savedTime) previewWhen.textContent = "保存于 " + savedTime;
     else previewWhen.textContent = "写于此刻";
+    syncPublishUI();
   }
 
   function resetSaveButton() {
@@ -3726,13 +3870,231 @@ initCloudReviews();
     savedNote = nextNote;
     applyNote(savedNote);
     syncUI();
-    setStatus("已保存于 " + formatTime(savedAt) + " · 仅存于当前浏览器。", "success");
+    setStatus("已保存于 " + formatTime(savedAt) + " · 可点「发布到大家的手记」让所有人看到。", "success");
     saveBtn.textContent = "已保存 ✓";
     clearTimeout(saveButtonTimer);
     saveButtonTimer = setTimeout(resetSaveButton, 1800);
     pulsePreview();
-    showToast("相遇手记已保存到当前浏览器");
+    showToast("相遇手记已保存，可选择发布");
   }
+
+  function makeNoteId() {
+    if (window.crypto && typeof window.crypto.randomUUID === "function") return window.crypto.randomUUID();
+    return "n-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 9);
+  }
+
+  function getMyPublishedNote() {
+    var id, note, best = null;
+    if (!reviewClientId) return null;
+    for (id in cloudNotes) {
+      if (!Object.prototype.hasOwnProperty.call(cloudNotes, id)) continue;
+      note = cloudNotes[id];
+      if (!note || note.deleted || note.owner !== reviewClientId) continue;
+      if (!best || (Number(note.updatedAt) || 0) > (Number(best.updatedAt) || 0)) best = note;
+    }
+    return best;
+  }
+
+  function syncPublishUI() {
+    var mine = getMyPublishedNote();
+    myPublishedNoteId = mine ? mine.id : "";
+    if (publishBtn) {
+      publishBtn.textContent = mine ? "更新已发布的手记" : "发布到大家的手记";
+      publishBtn.disabled = !savedNote;
+      publishBtn.title = savedNote ? "" : "先保存这段相遇";
+    }
+    if (unpublishBtn) unpublishBtn.hidden = !mine;
+  }
+
+  function handlePublish() {
+    var draft, mine, id, now;
+    if (!savedNote) {
+      setStatus("先点「保存这段相遇」，再发布到大家的手记。", "error");
+      return;
+    }
+    draft = readDraft();
+    if (!sameDraft(draft, savedNote)) {
+      setStatus("当前有未保存修改，先保存后再发布。", "error");
+      return;
+    }
+    mine = getMyPublishedNote();
+    id = mine ? mine.id : makeNoteId();
+    now = Date.now();
+    cloudNotes[id] = {
+      id: id,
+      owner: reviewClientId,
+      title: savedNote.title,
+      author: savedNote.author,
+      when: savedNote.when,
+      workId: savedNote.workId,
+      quote: savedNote.quote,
+      moods: savedNote.moods.slice(),
+      story: savedNote.story,
+      createdAt: mine ? (Number(mine.createdAt) || now) : now,
+      updatedAt: now
+    };
+    syncPublishUI();
+    renderEncounterCommunity();
+    scheduleCloudSync(true);
+    setStatus(mine ? "已更新云端手记，正在同步给所有人…" : "已发布到大家的手记，正在同步给所有人…", "success");
+    showToast(mine ? "手记已更新" : "手记已发布，所有人可见");
+  }
+
+  function handleUnpublish() {
+    var mine = getMyPublishedNote();
+    if (!mine) return;
+    cloudNotes[mine.id] = { id: mine.id, owner: reviewClientId, deleted: true, updatedAt: Date.now() };
+    delete cloudNoteLikes[mine.id];
+    delete cloudNoteReplies[mine.id];
+    if (encounterReplyUi.noteId === mine.id) encounterReplyUi = { noteId: "", author: "", text: "", message: "" };
+    syncPublishUI();
+    renderEncounterCommunity();
+    scheduleCloudSync(true);
+    setStatus("已从大家的手记撤回，本地手记仍保留。", "");
+    showToast("已撤回发布的手记");
+  }
+
+  function getNoteLikeInfo(noteId) {
+    var bucket = cloudNoteLikes[noteId] || {}, clientId, count = 0, liked = false;
+    for (clientId in bucket) {
+      if (!Object.prototype.hasOwnProperty.call(bucket, clientId)) continue;
+      if (bucket[clientId] && bucket[clientId].v) {
+        count++;
+        if (clientId === reviewClientId) liked = true;
+      }
+    }
+    return { count: count, liked: liked };
+  }
+
+  function handleNoteLike(noteId) {
+    var bucket, now, info;
+    if (!cloudNotes[noteId] || cloudNotes[noteId].deleted) return;
+    if (!reviewClientId) reviewClientId = loadReviewClientId();
+    bucket = cloudNoteLikes[noteId] || (cloudNoteLikes[noteId] = {});
+    now = Date.now();
+    info = getNoteLikeInfo(noteId);
+    bucket[reviewClientId] = { v: info.liked ? 0 : 1, t: now };
+    renderEncounterCommunity();
+    scheduleCloudSync(true);
+  }
+
+  function captureEncounterReplyDraft() {
+    if (!communityList) return;
+    var form = communityList.querySelector(".enc-note-reply-form"),
+        authorField = form ? form.querySelector(".enc-note-reply-author") : null,
+        textField = form ? form.querySelector(".enc-note-reply-text") : null;
+    if (authorField) encounterReplyUi.author = authorField.value;
+    if (textField) encounterReplyUi.text = textField.value;
+  }
+
+  function handleNoteReplySubmit(form) {
+    var noteId = form.getAttribute("data-note-reply-target"),
+        authorField = form.querySelector(".enc-note-reply-author"),
+        textField = form.querySelector(".enc-note-reply-text"),
+        author = authorField ? authorField.value.trim().slice(0, 20) : "",
+        text = textField ? textField.value.trim() : "";
+    if (!noteId || !cloudNotes[noteId] || cloudNotes[noteId].deleted) return;
+    if (!text) {
+      encounterReplyUi.message = "先写点内容再发送。";
+      renderEncounterCommunity();
+      return;
+    }
+    if (!cloudNoteReplies[noteId]) cloudNoteReplies[noteId] = [];
+    cloudNoteReplies[noteId].push({
+      id: makeNoteId(),
+      target: noteId,
+      author: author || "一位听歌的人",
+      text: text.slice(0, 200),
+      createdAt: Date.now()
+    });
+    if (cloudNoteReplies[noteId].length > 100) cloudNoteReplies[noteId].shift();
+    encounterReplyUi = { noteId: "", author: author, text: "", message: "" };
+    renderEncounterCommunity();
+    scheduleCloudSync(true);
+    showToast("回复已发送，正在同步给所有人");
+  }
+
+  function renderEncounterCommunity() {
+    var keys, notes = [], note, id, likeInfo, replies, reply, open, html = "", i, j, workLabel, moodHtml, replyHtml, mine, likeCount;
+    if (!communityBox || !communityList) return;
+    keys = Object.keys(cloudNotes);
+    for (i = 0; i < keys.length; i++) {
+      note = cloudNotes[keys[i]];
+      if (note && !note.deleted && note.story) notes.push(note);
+    }
+    if (!notes.length) {
+      communityBox.hidden = true;
+      encounterReplyUi.noteId = "";
+      syncPublishUI();
+      return;
+    }
+    captureEncounterReplyDraft();
+    communityBox.hidden = false;
+    communityCount.textContent = notes.length + " 篇手记 · 所有人可见、可点赞和回复";
+    notes.sort(function (a, b) {
+      if (encounterSort === "likes") {
+        var ca = getNoteLikeInfo(a.id).count, cb = getNoteLikeInfo(b.id).count;
+        if (ca !== cb) return cb - ca;
+      }
+      return (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0);
+    });
+    for (i = 0; i < notes.length; i++) {
+      note = notes[i];
+      id = escapeReviewHtml(note.id);
+      mine = note.owner === reviewClientId;
+      workLabel = note.workId ? getWorkLabel(note.workId) : "";
+      likeInfo = getNoteLikeInfo(note.id);
+      likeCount = likeInfo.count;
+      replies = cloudNoteReplies[note.id] || [];
+      open = encounterReplyUi.noteId === note.id;
+      html += '<article class="enc-note-card' + (mine ? ' is-mine' : '') + '" data-note-id="' + id + '">';
+      html += '<div class="enc-note-head"><div><p class="enc-note-kicker">' +
+        (workLabel ? '因《' + escapeReviewHtml(workLabel) + '》相遇' : 'ENCOUNTER NOTE') +
+        '</p><h4 class="enc-note-title">' + escapeReviewHtml(note.title || "我与刘柏辛的相遇") + '</h4></div>' +
+        (mine ? '<span class="enc-note-mine-tag">我的手记</span>' : '') + '</div>';
+      html += '<p class="enc-note-meta">' + escapeReviewHtml(note.author || "一位听歌的人") +
+        (note.when ? ' · 写于 ' + escapeReviewHtml(note.when) : '') +
+        (note.updatedAt ? ' · ' + escapeReviewHtml(formatReviewTime(note.updatedAt)) : '') + '</p>';
+      if (note.quote) html += '<blockquote class="enc-note-quote">' + escapeReviewHtml(note.quote) + '</blockquote>';
+      html += '<p class="enc-note-story">' + escapeReviewHtml(note.story) + '</p>';
+      if (note.moods && note.moods.length) {
+        moodHtml = '';
+        for (j = 0; j < note.moods.length; j++) moodHtml += '<span class="enc-note-mood">' + escapeReviewHtml(note.moods[j]) + '</span>';
+        html += '<div class="enc-note-moods">' + moodHtml + '</div>';
+      }
+      html += '<div class="enc-note-actions">';
+      html += '<button class="enc-note-action enc-note-like' + (likeInfo.liked ? ' is-liked' : '') +
+        '" type="button" data-note-like="' + id + '" aria-pressed="' + likeInfo.liked + '" aria-label="' +
+        (likeInfo.liked ? '取消点赞' : '点赞') + '">' + (likeInfo.liked ? '♥' : '♡') + ' ' + likeCount + '</button>';
+      html += '<button class="enc-note-action" type="button" data-note-reply-toggle="' + id +
+        '" aria-expanded="' + open + '">' + (open ? '收起回复' : '回复') + (replies.length ? ' · ' + replies.length : '') + '</button>';
+      html += '</div>';
+      if (replies.length) {
+        replyHtml = '';
+        for (j = 0; j < replies.length; j++) {
+          reply = replies[j];
+          replyHtml += '<p class="enc-note-reply-item"><strong>' + escapeReviewHtml(reply.author || "一位听歌的人") +
+            '</strong>：<span>' + escapeReviewHtml(reply.text) + '</span></p>';
+        }
+        html += '<div class="enc-note-reply-list">' + replyHtml + '</div>';
+      }
+      if (open) {
+        html += '<form class="enc-note-reply-form" data-note-reply-target="' + id + '">';
+        html += '<input class="enc-note-reply-author" type="text" maxlength="20" placeholder="你的称呼" value="' +
+          escapeReviewHtml(encounterReplyUi.author || (savedNote && savedNote.author) || authorInput.value || "") + '" autocomplete="off">';
+        html += '<textarea class="enc-note-reply-text" rows="2" maxlength="200" placeholder="写下你想对 TA 说的话…">' +
+          escapeReviewHtml(encounterReplyUi.text) + '</textarea>';
+        html += '<div class="enc-note-reply-foot"><span class="enc-note-reply-status">' +
+          escapeReviewHtml(encounterReplyUi.message || "回复会同步给所有人") +
+          '</span><button class="enc-note-reply-submit" type="submit">发送回复</button></div>';
+        html += '</form>';
+      }
+      html += '</article>';
+    }
+    communityList.innerHTML = html;
+    syncPublishUI();
+  }
+  window.renderEncounterCommunity = renderEncounterCommunity;
 
   function buildShareText(draft) {
     var lines = [draft.title || "我与刘柏辛的相遇"],
@@ -4183,6 +4545,58 @@ initCloudReviews();
   form.addEventListener("submit", handleSave);
   form.addEventListener("input", handleDraftEdited);
   workInput.addEventListener("change", handleDraftEdited);
+  if (publishBtn) publishBtn.addEventListener("click", handlePublish);
+  if (unpublishBtn) unpublishBtn.addEventListener("click", handleUnpublish);
+  if (communityList) {
+    communityList.addEventListener("click", function (event) {
+      var likeBtn = event.target.closest ? event.target.closest("[data-note-like]") : null,
+          toggleBtn = event.target.closest ? event.target.closest("[data-note-reply-toggle]") : null,
+          noteId, form;
+      if (likeBtn) { handleNoteLike(likeBtn.getAttribute("data-note-like")); return; }
+      if (!toggleBtn) return;
+      captureEncounterReplyDraft();
+      noteId = toggleBtn.getAttribute("data-note-reply-toggle");
+      if (encounterReplyUi.noteId === noteId) {
+        encounterReplyUi.noteId = "";
+        encounterReplyUi.text = "";
+        encounterReplyUi.message = "";
+      } else {
+        encounterReplyUi.noteId = noteId;
+        encounterReplyUi.message = "";
+      }
+      renderEncounterCommunity();
+      if (encounterReplyUi.noteId) {
+        form = communityList.querySelector(".enc-note-reply-form");
+        if (form) {
+          var textField = form.querySelector(".enc-note-reply-text");
+          if (textField && typeof textField.focus === "function") textField.focus({ preventScroll: true });
+        }
+      }
+    });
+    communityList.addEventListener("input", function (event) {
+      var form = event.target.closest ? event.target.closest(".enc-note-reply-form") : null;
+      if (!form) return;
+      if (event.target.classList.contains("enc-note-reply-author")) encounterReplyUi.author = event.target.value;
+      if (event.target.classList.contains("enc-note-reply-text")) encounterReplyUi.text = event.target.value;
+    });
+    communityList.addEventListener("submit", function (event) {
+      var form = event.target.closest ? event.target.closest(".enc-note-reply-form") : null;
+      if (!form) return;
+      event.preventDefault();
+      handleNoteReplySubmit(form);
+    });
+  }
+  Array.prototype.forEach.call(sortButtons, function (button) {
+    button.addEventListener("click", function () {
+      encounterSort = button.getAttribute("data-encounter-sort") === "likes" ? "likes" : "latest";
+      Array.prototype.forEach.call(sortButtons, function (item) {
+        var active = item === button;
+        item.classList.toggle("is-active", active);
+        item.setAttribute("aria-pressed", String(active));
+      });
+      renderEncounterCommunity();
+    });
+  });
   copyBtn.addEventListener("click", copyEncounterText);
   clearBtn.addEventListener("click", handleClear);
   if (cardBtn) cardBtn.addEventListener("click", handleGenerateCard);
@@ -4250,6 +4664,8 @@ initCloudReviews();
   renderWorkPicker();
   applyNote(savedNote);
   syncUI();
+  syncPublishUI();
+  renderEncounterCommunity();
   if (savedNote) setStatus("已载入保存在当前浏览器的手记。", "success");
   else setStatus(defaultStatus, "");
 })();
