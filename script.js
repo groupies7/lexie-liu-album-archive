@@ -429,6 +429,8 @@ var currentFilter = "all",
     reviewAuthor = loadReviewAuthor(),
     reviewClientId = "",
     cloudSubmissions = {},
+    cloudReplies = {},
+    replyUiState = { target: "", author: "", text: "", message: "" },
     cloudSyncTimer = null,
     cloudSyncBusy = false,
     cloudSyncQueued = false,
@@ -1725,8 +1727,62 @@ function loadReviewClientId() {
   return id;
 }
 
+function normalizeCloudReplies(data) {
+  var result = {}, workId, list, i, item, clean;
+  if (!data || typeof data !== "object") return result;
+  for (workId in data) {
+    if (!Object.prototype.hasOwnProperty.call(data, workId)) continue;
+    if (!findWork(workId) || !(data[workId] instanceof Array)) continue;
+    list = data[workId].slice(0, 200);
+    for (i = 0; i < list.length; i++) {
+      item = list[i];
+      if (!item || typeof item !== "object") continue;
+      if (typeof item.id !== "string" || !item.id || typeof item.target !== "string" || !item.target) continue;
+      if (typeof item.text !== "string" || !item.text.trim()) continue;
+      clean = {
+        id: item.id.slice(0, 60),
+        target: item.target.slice(0, 80),
+        author: typeof item.author === "string" ? item.author.slice(0, 40) : "",
+        text: item.text.trim().slice(0, 200),
+        createdAt: Number(item.createdAt) || 0
+      };
+      if (!result[workId]) result[workId] = [];
+      result[workId].push(clean);
+    }
+  }
+  return result;
+}
+
+function mergeCloudReplies(target, source) {
+  var workId, list, i, j, item, found, changed = false;
+  if (!source || typeof source !== "object") return false;
+  for (workId in source) {
+    if (!Object.prototype.hasOwnProperty.call(source, workId)) continue;
+    if (!(source[workId] instanceof Array)) continue;
+    if (!target[workId]) { target[workId] = []; changed = true; }
+    list = target[workId];
+    for (i = 0; i < source[workId].length; i++) {
+      item = source[workId][i];
+      if (!item || !item.id) continue;
+      found = false;
+      for (j = 0; j < list.length; j++) {
+        if (list[j].id === item.id) {
+          found = true;
+          if ((Number(item.createdAt) || 0) > (Number(list[j].createdAt) || 0)) {
+            list[j] = item;
+            changed = true;
+          }
+          break;
+        }
+      }
+      if (!found && list.length < 200) { list.push(item); changed = true; }
+    }
+  }
+  return changed;
+}
+
 function normalizeCloudData(data) {
-  var result = { version: 1, updatedAt: 0, submissions: {} }, workId, clientId, entry, work, tracks, i, value;
+  var result = { version: 1, updatedAt: 0, submissions: {}, replies: {} }, workId, clientId, entry, work, tracks, i, value;
   if (!data || typeof data !== "object" || !data.submissions || typeof data.submissions !== "object") return result;
   for (workId in data.submissions) {
     if (!Object.prototype.hasOwnProperty.call(data.submissions, workId)) continue;
@@ -1752,6 +1808,7 @@ function normalizeCloudData(data) {
     }
   }
   result.updatedAt = Number(data.updatedAt) || 0;
+  result.replies = normalizeCloudReplies(data.replies);
   return result;
 }
 
@@ -1837,11 +1894,13 @@ function cloudSync(options) {
 
   return cloudFetchReviews().then(function (remote) {
     mergeCloudSubmissions(cloudSubmissions, remote.submissions);
+    mergeCloudReplies(cloudReplies, remote.replies);
     syncLocalReviewsToCloud();
     return cloudWriteReviews({
       version: 1,
       updatedAt: Date.now(),
-      submissions: cloudSubmissions
+      submissions: cloudSubmissions,
+      replies: cloudReplies
     });
   }).then(function () {
     var time = new Date(), pad = function (n) { return n < 10 ? "0" + n : String(n); };
@@ -1872,9 +1931,9 @@ function scheduleCloudSync(immediate) {
 function pollCloudReviews() {
   if (document.hidden || cloudSyncBusy) return;
   cloudFetchReviews().then(function (remote) {
-    if (mergeCloudSubmissions(cloudSubmissions, remote.submissions)) {
-      renderAllRatingViews();
-    }
+    var changed = mergeCloudSubmissions(cloudSubmissions, remote.submissions);
+    if (mergeCloudReplies(cloudReplies, remote.replies)) changed = true;
+    if (changed) renderAllRatingViews();
   }).catch(function (error) {
     console.warn("云端评分拉取失败", error);
   });
@@ -1909,6 +1968,7 @@ function getCommunityStats(work) {
       }
       if (entry.comment && entry.comment.trim()) {
         comments.push({
+          clientId: clientId,
           author: entry.author || "未署名",
           comment: entry.comment.trim(),
           score: score,
@@ -1931,8 +1991,18 @@ function getCommunityStats(work) {
   };
 }
 
+function getWorkReplies(workId, targetClientId) {
+  var list = cloudReplies[workId] || [], out = [], i;
+  for (i = 0; i < list.length; i++) {
+    if (list[i].target === targetClientId) out.push(list[i]);
+  }
+  out.sort(function (a, b) { return (Number(a.createdAt) || 0) - (Number(b.createdAt) || 0); });
+  return out;
+}
+
 function renderAllRatingViews() {
   renderWorks();
+  if (currentView === "ratings") renderRatings(getFilteredWorks());
   if (currentView === "compare") renderCompare();
   if (reviewDialog && reviewDialog.open && reviewWork) updateReviewUI(false);
 }
@@ -2122,14 +2192,57 @@ function pulseReviewScore() {
   }, 420);
 }
 
+function captureReplyDraft() {
+  if (!reviewCommunityComments) return;
+  var form = reviewCommunityComments.querySelector(".review-reply-form"),
+      authorField = form ? form.querySelector(".review-reply-author") : null,
+      textField = form ? form.querySelector(".review-reply-text") : null;
+  if (authorField) replyUiState.author = authorField.value;
+  if (textField) replyUiState.text = textField.value;
+}
+
+function handleReplySubmit(form) {
+  var target = form.getAttribute("data-reply-target"),
+      authorField = form.querySelector(".review-reply-author"),
+      textField = form.querySelector(".review-reply-text"),
+      work = reviewWork,
+      author = authorField ? authorField.value.trim().slice(0, 40) : "",
+      text = textField ? textField.value.trim() : "",
+      id;
+  if (!work || !target) return;
+  if (!text) {
+    replyUiState.message = "先写点内容再发送。";
+    renderReviewCommunity(work);
+    return;
+  }
+  if (!cloudReplies[work.id]) cloudReplies[work.id] = [];
+  id = window.crypto && typeof window.crypto.randomUUID === "function"
+    ? window.crypto.randomUUID()
+    : "r-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8);
+  cloudReplies[work.id].push({
+    id: id,
+    target: target,
+    author: author || "未署名",
+    text: text.slice(0, 200),
+    createdAt: Date.now()
+  });
+  if (cloudReplies[work.id].length > 200) cloudReplies[work.id].shift();
+  replyUiState = { target: "", author: author, text: "", message: "" };
+  renderReviewCommunity(work);
+  scheduleCloudSync(true);
+  setReviewStatus("回复已发送，正在同步给所有人…", false);
+}
+
 function renderReviewCommunity(work) {
-  var stats, trackList, i, html = "", remarks = "";
+  var stats, trackList, i, j, html = "", remarks = "", replies, reply, comment, target, open, replyAuthor, countLabel;
   if (!reviewCommunityBox || !work) return;
   stats = getCommunityStats(work);
   if (!stats.count) {
     reviewCommunityBox.hidden = true;
+    replyUiState.target = "";
     return;
   }
+  captureReplyDraft();
   reviewCommunityBox.hidden = false;
   reviewCommunityScore.textContent = stats.average.toFixed(2) + " / 10";
   reviewCommunityCount.textContent = stats.count + " 人已评分" + (stats.bestNewCount ? " · " + stats.bestNewCount + " 人标为 BEST NEW" : "");
@@ -2141,10 +2254,41 @@ function renderReviewCommunity(work) {
       '<strong>' + formatScoreValue(stats.trackAverages[i]) + '</strong></div>';
   }
   reviewCommunityTracks.innerHTML = html;
-  for (i = 0; i < Math.min(stats.comments.length, 4); i++) {
-    remarks += '<p class="review-community-quote"><strong>' + escapeReviewHtml(stats.comments[i].author) +
-      (stats.comments[i].mine ? "（我）" : "") + '</strong> · ' + formatScoreValue(stats.comments[i].score) +
-      '：<span>' + escapeReviewHtml(stats.comments[i].comment.slice(0, 120)) + '</span></p>';
+  for (i = 0; i < stats.comments.length; i++) {
+    comment = stats.comments[i];
+    target = escapeReviewHtml(comment.clientId);
+    replies = getWorkReplies(work.id, comment.clientId);
+    open = replyUiState.target === comment.clientId;
+    remarks += '<div class="review-community-comment" data-comment-client="' + target + '">';
+    remarks += '<p class="review-community-quote"><strong>' + escapeReviewHtml(comment.author) +
+      (comment.mine ? "（我）" : "") + '</strong> · ' + formatScoreValue(comment.score) +
+      '：<span>' + escapeReviewHtml(comment.comment) + '</span></p>';
+    if (replies.length) {
+      remarks += '<div class="review-reply-list">';
+      for (j = 0; j < replies.length; j++) {
+        reply = replies[j];
+        replyAuthor = escapeReviewHtml(reply.author || "未署名");
+        remarks += '<p class="review-reply-item"><strong>' + replyAuthor + '</strong>' +
+          (reply.author === comment.author ? "" : ' <em>回复 ' + escapeReviewHtml(comment.author) + '</em>') +
+          '：<span>' + escapeReviewHtml(reply.text) + '</span></p>';
+      }
+      remarks += '</div>';
+    }
+    countLabel = replies.length ? " · " + replies.length + " 条回复" : "";
+    remarks += '<button class="review-reply-toggle" type="button" data-reply-toggle="' + target +
+      '" aria-expanded="' + open + '">' + (open ? "收起" : "回复 " + escapeReviewHtml(comment.author)) + countLabel + '</button>';
+    if (open) {
+      remarks += '<form class="review-reply-form" data-reply-target="' + target + '">';
+      remarks += '<input class="review-reply-author" type="text" maxlength="40" placeholder="你的署名" value="' +
+        escapeReviewHtml(replyUiState.author || reviewAuthor || "") + '" autocomplete="off">';
+      remarks += '<textarea class="review-reply-text" rows="2" maxlength="200" placeholder="回复 ' +
+        escapeReviewHtml(comment.author) + '…">' + escapeReviewHtml(replyUiState.text) + '</textarea>';
+      remarks += '<div class="review-reply-form-foot"><span class="review-reply-status">' +
+        escapeReviewHtml(replyUiState.message || "回复会同步给所有人") +
+        '</span><button class="review-reply-submit" type="submit">发送回复</button></div>';
+      remarks += '</form>';
+    }
+    remarks += '</div>';
   }
   reviewCommunityComments.innerHTML = remarks;
 }
@@ -2618,7 +2762,7 @@ function getRatingsSummary(list) {
 }
 
 function renderRatings(list) {
-  var summary = getRatingsSummary(list), entries = [], html = "", i, work, review, stats, score, mine, rated, bestNew, scoreMarkup, commentText, openLabel, barLabel;
+  var summary = getRatingsSummary(list), entries = [], html = "", i, work, review, stats, score, mine, rated, bestNew, scoreMarkup, commentText, openLabel, barLabel, replyCount;
 
   if (!ratingsList) return;
   ratingsAverage.textContent = summary.average === null ? "—" : summary.average.toFixed(2);
@@ -2664,7 +2808,9 @@ function renderRatings(list) {
       ? (bestNew ? RATING_CROWN_SVG : "") + '<span>' + score.toFixed(2) + '</span>'
       : '<span>未评</span>';
     if (stats.comments.length) {
-      commentText = stats.comments[0].author + "：" + stats.comments[0].comment.replace(/\s+/g, " ").slice(0, 80);
+      replyCount = getWorkReplies(work.id, stats.comments[0].clientId).length;
+      commentText = stats.comments[0].author + "：" + stats.comments[0].comment.replace(/\s+/g, " ").slice(0, 80) +
+        (replyCount ? " · " + replyCount + " 条回复" : "");
     } else {
       commentText = rated ? "还没有短评，点击补充。" : "还没有评分，点击开始打分。";
     }
@@ -2823,9 +2969,48 @@ reviewDialog.addEventListener("click", function (event) {
   if (event.target === reviewDialog) reviewDialog.close();
 });
 
+reviewCommunityComments.addEventListener("click", function (event) {
+  var toggle = event.target.closest ? event.target.closest("[data-reply-toggle]") : null,
+      target, form, textField;
+  if (!toggle || !reviewWork) return;
+  captureReplyDraft();
+  target = toggle.getAttribute("data-reply-toggle");
+  if (replyUiState.target === target) {
+    replyUiState.target = "";
+    replyUiState.text = "";
+    replyUiState.message = "";
+  } else {
+    replyUiState.target = target;
+    replyUiState.message = "";
+  }
+  renderReviewCommunity(reviewWork);
+  if (replyUiState.target) {
+    form = reviewCommunityComments.querySelector(".review-reply-form");
+    textField = form ? form.querySelector(".review-reply-text") : null;
+    if (textField && typeof textField.focus === "function") textField.focus({ preventScroll: true });
+  }
+});
+
+reviewCommunityComments.addEventListener("input", function (event) {
+  var form = event.target.closest ? event.target.closest(".review-reply-form") : null;
+  if (!form) return;
+  if (event.target.classList.contains("review-reply-author")) replyUiState.author = event.target.value;
+  if (event.target.classList.contains("review-reply-text")) replyUiState.text = event.target.value;
+});
+
+reviewCommunityComments.addEventListener("submit", function (event) {
+  var form = event.target.closest ? event.target.closest(".review-reply-form") : null;
+  if (!form) return;
+  event.preventDefault();
+  handleReplySubmit(form);
+});
+
 reviewDialog.addEventListener("close", function () {
   var finishedWork = reviewWork, action = pendingReviewAction;
   pendingReviewAction = null;
+  replyUiState.target = "";
+  replyUiState.text = "";
+  replyUiState.message = "";
   window.clearTimeout(reviewPulseTimer);
   window.clearTimeout(reviewSaveTimer);
   reviewSaveBtn.classList.remove("is-saved");
