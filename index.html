@@ -718,6 +718,71 @@
     </div>
   </dialog>
 
+  <dialog class="enc-note-dialog" id="encounterNoteDialog" aria-labelledby="encNoteDialogTitle">
+    <div class="enc-note-dialog-shell">
+      <div class="enc-note-dialog-head">
+        <div>
+          <p class="eyebrow">ENCOUNTER NOTE · 手记详情</p>
+          <h3 id="encNoteDialogTitle">我与刘柏辛的相遇</h3>
+        </div>
+        <button class="enc-note-dialog-close" id="closeEncounterNoteDialog" type="button" aria-label="关闭手记详情">×</button>
+      </div>
+      <div class="enc-note-dialog-body">
+        <aside class="encounter-preview enc-note-detail-card" id="encNoteDetailCard" aria-label="相遇手记卡片">
+          <div class="encounter-preview-top">
+            <span id="encDetailKicker">ENCOUNTER NOTE · 001</span>
+            <div class="encounter-preview-tools">
+              <div class="encounter-mode-switch" role="group" aria-label="详情背景模式">
+                <button class="encounter-mode-button is-active" type="button" data-detail-mode="cover" aria-pressed="true" title="直接显示封面原图">原图</button>
+                <button class="encounter-mode-button" type="button" data-detail-mode="reading" aria-pressed="false" title="增加局部遮罩，提升文字可读性">阅读</button>
+              </div>
+              <span class="encounter-preview-state is-saved" id="encDetailState">已保存</span>
+            </div>
+          </div>
+          <div class="encounter-preview-main">
+            <p class="encounter-preview-work" id="encDetailWork">尚未选定作品</p>
+            <h3 id="encDetailTitle">我与刘柏辛的相遇</h3>
+            <div class="encounter-preview-moods" id="encDetailMoods" hidden></div>
+            <blockquote class="encounter-preview-quote" id="encDetailQuote" hidden></blockquote>
+            <p class="encounter-preview-body" id="encDetailBody"></p>
+          </div>
+          <section class="encounter-preview-music" id="encDetailMusic" aria-label="所选作品音乐信息" hidden>
+            <div class="encounter-preview-music-head">
+              <span>ALBUM LINK</span>
+              <span class="enc-detail-music-meta" id="encDetailMusicMeta"></span>
+            </div>
+            <p class="encounter-preview-music-concept" id="encDetailMusicConcept"></p>
+            <p class="encounter-preview-music-tracks"><span>代表曲目</span><strong id="encDetailMusicTracks"></strong></p>
+            <div class="encounter-preview-music-actions">
+              <button id="encDetailDetailBtn" type="button">查看专辑详情</button>
+              <button class="enc-detail-listen-btn" id="encDetailListenBtn" type="button">去听这张专辑 ↗</button>
+            </div>
+          </section>
+          <footer class="encounter-preview-foot">
+            <span class="enc-detail-author" id="encDetailAuthor">—— 一位听歌的人</span>
+            <span class="enc-detail-when" id="encDetailWhen">写于此刻</span>
+          </footer>
+        </aside>
+        <section class="enc-note-detail-interact" aria-label="手记点赞与回复">
+          <div class="enc-note-detail-actions">
+            <button class="enc-note-action enc-note-like" id="encDetailLikeBtn" type="button" aria-pressed="false">♡ 0</button>
+            <span class="enc-note-detail-reply-count" id="encDetailReplyCount">0 条回复</span>
+          </div>
+          <p class="enc-note-detail-hint">点赞与回复会同步给所有人，实时更新。</p>
+          <div class="enc-note-reply-list" id="encDetailReplyList"></div>
+          <form class="enc-note-reply-form enc-note-detail-reply-form" id="encDetailReplyForm">
+            <input class="enc-note-reply-author" id="encDetailReplyAuthor" type="text" maxlength="20" placeholder="你的称呼" autocomplete="off">
+            <textarea class="enc-note-reply-text" id="encDetailReplyText" rows="2" maxlength="200" placeholder="写下你想对 TA 说的话…"></textarea>
+            <div class="enc-note-reply-foot">
+              <span class="enc-note-reply-status" id="encDetailReplyStatus">回复会同步给所有人</span>
+              <button class="enc-note-reply-submit" type="submit">发送回复</button>
+            </div>
+          </form>
+        </section>
+      </div>
+    </div>
+  </dialog>
+
   <footer class="footer" id="footer">
     <p>刘柏辛专辑介绍</p>
     <p>版权所有：立刻唔  Groupies</p>

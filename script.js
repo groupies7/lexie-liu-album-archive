@@ -3544,7 +3544,34 @@ initCloudReviews();
       encounterCardDialogTitle = document.getElementById("encounterCardDialogTitle"),
       encounterCardStatus = document.getElementById("encounterCardStatus"),
       encounterCardPreview = document.getElementById("encounterCardPreview"),
-      downloadEncounterCard = document.getElementById("downloadEncounterCard");
+      downloadEncounterCard = document.getElementById("downloadEncounterCard"),
+      detailDialog = document.getElementById("encounterNoteDialog"),
+      closeDetailDialog = document.getElementById("closeEncounterNoteDialog"),
+      detailDialogTitle = document.getElementById("encNoteDialogTitle"),
+      detailCard = document.getElementById("encNoteDetailCard"),
+      detailKicker = document.getElementById("encDetailKicker"),
+      detailState = document.getElementById("encDetailState"),
+      detailWork = document.getElementById("encDetailWork"),
+      detailTitle = document.getElementById("encDetailTitle"),
+      detailMoods = document.getElementById("encDetailMoods"),
+      detailQuote = document.getElementById("encDetailQuote"),
+      detailBody = document.getElementById("encDetailBody"),
+      detailMusic = document.getElementById("encDetailMusic"),
+      detailMusicMeta = document.getElementById("encDetailMusicMeta"),
+      detailMusicConcept = document.getElementById("encDetailMusicConcept"),
+      detailMusicTracks = document.getElementById("encDetailMusicTracks"),
+      detailDetailBtn = document.getElementById("encDetailDetailBtn"),
+      detailListenBtn = document.getElementById("encDetailListenBtn"),
+      detailAuthor = document.getElementById("encDetailAuthor"),
+      detailWhen = document.getElementById("encDetailWhen"),
+      detailLikeBtn = document.getElementById("encDetailLikeBtn"),
+      detailReplyCount = document.getElementById("encDetailReplyCount"),
+      detailReplyList = document.getElementById("encDetailReplyList"),
+      detailReplyForm = document.getElementById("encDetailReplyForm"),
+      detailReplyAuthor = document.getElementById("encDetailReplyAuthor"),
+      detailReplyText = document.getElementById("encDetailReplyText"),
+      detailReplyStatus = document.getElementById("encDetailReplyStatus"),
+      detailModeButtons = document.querySelectorAll("[data-detail-mode]");
 
   if (!section || !form || !titleInput || !authorInput || !whenInput || !workInput || !storyInput || !quoteInput || !saveBtn || !preview || !previewBody) return;
 
@@ -3561,7 +3588,10 @@ initCloudReviews();
       currentEncounterCardBlob = null,
       currentEncounterCardUrl = "",
       currentEncounterCardFileName = "",
-      cardGenerationToken = 0;
+      cardGenerationToken = 0,
+      activeDetailNoteId = "",
+      detailMode = "cover",
+      detailReplyUi = { author: "", text: "", message: "" };
 
   function asText(value) {
     return typeof value === "string" ? value : "";
@@ -4048,13 +4078,15 @@ initCloudReviews();
 
   function handleNoteReplySubmit(form) {
     var noteId = form.getAttribute("data-note-reply-target"),
+        inDetail = form === detailReplyForm,
         authorField = form.querySelector(".enc-note-reply-author"),
         textField = form.querySelector(".enc-note-reply-text"),
         author = authorField ? authorField.value.trim().slice(0, 20) : "",
         text = textField ? textField.value.trim() : "";
     if (!noteId || !cloudNotes[noteId] || cloudNotes[noteId].deleted) return;
     if (!text) {
-      encounterReplyUi.message = "先写点内容再发送。";
+      if (inDetail) detailReplyUi.message = "先写点内容再发送。";
+      else encounterReplyUi.message = "先写点内容再发送。";
       renderEncounterCommunity();
       return;
     }
@@ -4067,29 +4099,19 @@ initCloudReviews();
       createdAt: Date.now()
     });
     if (cloudNoteReplies[noteId].length > 100) cloudNoteReplies[noteId].shift();
-    encounterReplyUi = { noteId: "", author: author, text: "", message: "" };
+    if (inDetail) detailReplyUi = { author: author, text: "", message: "" };
+    else encounterReplyUi = { noteId: "", author: author, text: "", message: "" };
     renderEncounterCommunity();
     scheduleCloudSync(true);
     showToast("回复已发送，正在同步给所有人");
   }
 
-  function renderEncounterCommunity() {
-    var keys, notes = [], note, id, likeInfo, replies, reply, open, html = "", i, j, workLabel, moodHtml, replyHtml, mine, likeCount;
-    if (!communityBox || !communityList) return;
-    keys = Object.keys(cloudNotes);
+  function getActiveNoteList() {
+    var keys = Object.keys(cloudNotes), notes = [], i, note;
     for (i = 0; i < keys.length; i++) {
       note = cloudNotes[keys[i]];
       if (note && !note.deleted && note.story) notes.push(note);
     }
-    if (!notes.length) {
-      communityBox.hidden = true;
-      encounterReplyUi.noteId = "";
-      syncPublishUI();
-      return;
-    }
-    captureEncounterReplyDraft();
-    communityBox.hidden = false;
-    communityCount.textContent = notes.length + " 篇手记 · 所有人可见、可点赞和回复";
     notes.sort(function (a, b) {
       if (encounterSort === "likes") {
         var ca = getNoteLikeInfo(a.id).count, cb = getNoteLikeInfo(b.id).count;
@@ -4097,6 +4119,23 @@ initCloudReviews();
       }
       return (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0);
     });
+    return notes;
+  }
+
+  function renderEncounterCommunity() {
+    var notes = [], note, id, likeInfo, replies, reply, open, html = "", i, j, workLabel, moodHtml, replyHtml, mine, likeCount;
+    if (!communityBox || !communityList) return;
+    notes = getActiveNoteList();
+    if (!notes.length) {
+      communityBox.hidden = true;
+      encounterReplyUi.noteId = "";
+      if (detailDialog && detailDialog.open) detailDialog.close();
+      syncPublishUI();
+      return;
+    }
+    captureEncounterReplyDraft();
+    communityBox.hidden = false;
+    communityCount.textContent = notes.length + " 篇手记 · 所有人可见、可点赞和回复，点「查看详情」阅读完整卡片";
     for (i = 0; i < notes.length; i++) {
       note = notes[i];
       id = escapeReviewHtml(note.id);
@@ -4109,7 +4148,7 @@ initCloudReviews();
       html += '<article class="enc-note-card' + (mine ? ' is-mine' : '') + '" data-note-id="' + id + '">';
       html += '<div class="enc-note-head"><div><p class="enc-note-kicker">' +
         (workLabel ? '因《' + escapeReviewHtml(workLabel) + '》相遇' : 'ENCOUNTER NOTE') +
-        '</p><h4 class="enc-note-title">' + escapeReviewHtml(note.title || "我与刘柏辛的相遇") + '</h4></div>' +
+        '</p><h4 class="enc-note-title" data-note-detail="' + id + '">' + escapeReviewHtml(note.title || "我与刘柏辛的相遇") + '</h4></div>' +
         (mine ? '<span class="enc-note-mine-tag">我的手记</span>' : '') + '</div>';
       html += '<p class="enc-note-meta">' + escapeReviewHtml(note.author || "一位听歌的人") +
         (note.when ? ' · 写于 ' + escapeReviewHtml(note.when) : '') +
@@ -4122,6 +4161,7 @@ initCloudReviews();
         html += '<div class="enc-note-moods">' + moodHtml + '</div>';
       }
       html += '<div class="enc-note-actions">';
+      html += '<button class="enc-note-action enc-note-detail-open" type="button" data-note-detail="' + id + '">查看详情 ↗</button>';
       html += '<button class="enc-note-action enc-note-like' + (likeInfo.liked ? ' is-liked' : '') +
         '" type="button" data-note-like="' + id + '" aria-pressed="' + likeInfo.liked + '" aria-label="' +
         (likeInfo.liked ? '取消点赞' : '点赞') + '">' + (likeInfo.liked ? '♥' : '♡') + ' ' + likeCount + '</button>';
@@ -4152,8 +4192,134 @@ initCloudReviews();
     }
     communityList.innerHTML = html;
     syncPublishUI();
+    renderEncounterNoteDetail();
   }
   window.renderEncounterCommunity = renderEncounterCommunity;
+
+  function captureDetailReplyDraft() {
+    if (!detailReplyForm) return;
+    if (detailReplyAuthor) detailReplyUi.author = detailReplyAuthor.value;
+    if (detailReplyText) detailReplyUi.text = detailReplyText.value;
+  }
+
+  function openEncounterNoteDetail(noteId) {
+    var note = cloudNotes[noteId], work;
+    if (!detailDialog || !note || note.deleted) return;
+    activeDetailNoteId = noteId;
+    detailMode = previewMode;
+    detailReplyUi = { author: "", text: "", message: "" };
+    work = note.workId && typeof findWork === "function" ? findWork(note.workId) : null;
+    detailDialog.style.setProperty("--scroll-accent", work ? (work.color || "var(--accent)") : "var(--accent)");
+    if (!detailDialog.open) detailDialog.showModal();
+    renderEncounterNoteDetail();
+  }
+
+  function renderEncounterNoteDetail() {
+    var note, work, workLabel, likeInfo, replies, reply, html = "", j, notes, index = -1, tracks;
+    if (!detailDialog || !detailDialog.open || !activeDetailNoteId) return;
+    note = cloudNotes[activeDetailNoteId];
+    if (!note || note.deleted) {
+      detailDialog.close();
+      return;
+    }
+    captureDetailReplyDraft();
+    work = note.workId && typeof findWork === "function" ? findWork(note.workId) : null;
+    workLabel = getWorkLabel(note.workId);
+    notes = getActiveNoteList();
+    for (j = 0; j < notes.length; j++) {
+      if (notes[j].id === note.id) { index = j; break; }
+    }
+    if (detailDialogTitle) detailDialogTitle.textContent = note.title || "我与刘柏辛的相遇";
+    if (detailKicker) detailKicker.textContent = "ENCOUNTER NOTE · " + ("00" + Math.max(1, index + 1)).slice(-3);
+
+    if (work && work.cover) {
+      detailCard.style.setProperty("--encounter-cover", 'url("' + work.cover.replace(/"/g, '\\"') + '")');
+      detailCard.style.setProperty("--encounter-cover-position", work.coverPosition || "50% 35%");
+      detailCard.style.setProperty("--encounter-cover-accent", work.coverAccent || work.color || "var(--accent)");
+      detailCard.classList.add("has-cover");
+    } else {
+      detailCard.classList.remove("has-cover");
+      detailCard.style.removeProperty("--encounter-cover");
+      detailCard.style.removeProperty("--encounter-cover-position");
+      detailCard.style.removeProperty("--encounter-cover-accent");
+    }
+    detailCard.classList.toggle("is-reading-mode", detailCard.classList.contains("has-cover") && detailMode === "reading");
+    Array.prototype.forEach.call(detailModeButtons, function (button) {
+      var active = button.getAttribute("data-detail-mode") === detailMode;
+      button.disabled = !detailCard.classList.contains("has-cover");
+      button.classList.toggle("is-active", active);
+      button.setAttribute("aria-pressed", active ? "true" : "false");
+    });
+    if (detailState) {
+      var mine = note.owner === reviewClientId;
+      detailState.textContent = mine ? "我的手记" : "已保存";
+      detailState.className = "encounter-preview-state is-saved" + (mine ? " is-mine" : "");
+    }
+    if (detailWork) detailWork.textContent = workLabel ? "因" + workLabel + "而相遇" : "尚未选定作品";
+    if (detailTitle) detailTitle.textContent = note.title || "我与刘柏辛的相遇";
+    if (detailMoods) {
+      detailMoods.textContent = "";
+      detailMoods.hidden = !(note.moods && note.moods.length);
+      for (j = 0; j < (note.moods || []).length; j++) {
+        var chip = document.createElement("span");
+        chip.className = "encounter-preview-mood";
+        chip.textContent = note.moods[j];
+        detailMoods.appendChild(chip);
+      }
+    }
+    if (detailQuote) {
+      detailQuote.hidden = !note.quote;
+      detailQuote.textContent = note.quote ? "“" + note.quote + "”" : "";
+    }
+    if (detailBody) detailBody.textContent = note.story;
+    if (detailAuthor) detailAuthor.textContent = "—— " + (note.author || "一位听歌的人");
+    if (detailWhen) {
+      detailWhen.textContent = note.when ? "写于 " + note.when :
+        (note.updatedAt ? "写于 " + formatReviewTime(note.updatedAt) : "写于此刻");
+    }
+    if (detailMusic) {
+      if (work) {
+        detailMusic.hidden = false;
+        detailCard.classList.add("has-music");
+        if (detailMusicMeta) detailMusicMeta.textContent = work.typeText + " · " + work.date;
+        if (detailMusicConcept) detailMusicConcept.textContent = getConceptSnippet(work);
+        tracks = work.tracks && work.tracks.length ? work.tracks.map(function (track) { return asText(track).trim(); }).join(" / ") : "代表曲目待补充";
+        if (detailMusicTracks) detailMusicTracks.textContent = tracks;
+      } else {
+        detailMusic.hidden = true;
+        detailCard.classList.remove("has-music");
+      }
+    }
+
+    likeInfo = getNoteLikeInfo(note.id);
+    if (detailLikeBtn) {
+      detailLikeBtn.className = "enc-note-action enc-note-like" + (likeInfo.liked ? " is-liked" : "");
+      detailLikeBtn.setAttribute("aria-pressed", String(likeInfo.liked));
+      detailLikeBtn.setAttribute("aria-label", likeInfo.liked ? "取消点赞" : "点赞");
+      detailLikeBtn.textContent = (likeInfo.liked ? "♥" : "♡") + " " + likeInfo.count;
+    }
+    replies = cloudNoteReplies[note.id] || [];
+    if (detailReplyCount) detailReplyCount.textContent = replies.length + " 条回复";
+    if (detailReplyList) {
+      html = "";
+      for (j = 0; j < replies.length; j++) {
+        reply = replies[j];
+        html += '<p class="enc-note-reply-item"><strong>' + escapeReviewHtml(reply.author || "一位听歌的人") +
+          '</strong>：<span>' + escapeReviewHtml(reply.text) + '</span></p>';
+      }
+      detailReplyList.innerHTML = html;
+    }
+    if (detailReplyForm) {
+      detailReplyForm.setAttribute("data-note-reply-target", escapeReviewHtml(note.id));
+      if (detailReplyStatus) detailReplyStatus.textContent = detailReplyUi.message || "回复会同步给所有人";
+      if (detailReplyAuthor && document.activeElement !== detailReplyAuthor) {
+        detailReplyAuthor.value = detailReplyUi.author || (savedNote && savedNote.author) || authorInput.value || "";
+      }
+      if (detailReplyText && document.activeElement !== detailReplyText) {
+        detailReplyText.value = detailReplyUi.text;
+      }
+    }
+  }
 
   function buildShareText(draft) {
     var lines = [draft.title || "我与刘柏辛的相遇"],
@@ -4610,7 +4776,9 @@ initCloudReviews();
     communityList.addEventListener("click", function (event) {
       var likeBtn = event.target.closest ? event.target.closest("[data-note-like]") : null,
           toggleBtn = event.target.closest ? event.target.closest("[data-note-reply-toggle]") : null,
+          detailBtn = event.target.closest ? event.target.closest("[data-note-detail]") : null,
           noteId, form;
+      if (detailBtn) { openEncounterNoteDetail(detailBtn.getAttribute("data-note-detail")); return; }
       if (likeBtn) { handleNoteLike(likeBtn.getAttribute("data-note-like")); return; }
       if (!toggleBtn) return;
       captureEncounterReplyDraft();
@@ -4718,6 +4886,56 @@ initCloudReviews();
       if (event.target === encounterCardDialog) encounterCardDialog.close();
     });
     encounterCardDialog.addEventListener("close", resetEncounterCardDialog);
+  }
+
+  if (detailDialog) {
+    if (closeDetailDialog) closeDetailDialog.addEventListener("click", function () { detailDialog.close(); });
+    detailDialog.addEventListener("click", function (event) {
+      if (event.target === detailDialog) detailDialog.close();
+    });
+    detailDialog.addEventListener("close", function () {
+      activeDetailNoteId = "";
+      detailReplyUi = { author: "", text: "", message: "" };
+    });
+  }
+  Array.prototype.forEach.call(detailModeButtons, function (button) {
+    button.addEventListener("click", function () {
+      var nextMode = button.getAttribute("data-detail-mode") === "reading" ? "reading" : "cover";
+      if (button.disabled || detailMode === nextMode) return;
+      detailMode = nextMode;
+      renderEncounterNoteDetail();
+    });
+  });
+  if (detailLikeBtn) {
+    detailLikeBtn.addEventListener("click", function () {
+      if (activeDetailNoteId) handleNoteLike(activeDetailNoteId);
+    });
+  }
+  if (detailReplyForm) {
+    detailReplyForm.addEventListener("input", function (event) {
+      if (event.target === detailReplyAuthor) detailReplyUi.author = event.target.value;
+      if (event.target === detailReplyText) detailReplyUi.text = event.target.value;
+    });
+    detailReplyForm.addEventListener("submit", function (event) {
+      event.preventDefault();
+      handleNoteReplySubmit(detailReplyForm);
+    });
+  }
+  if (detailDetailBtn) {
+    detailDetailBtn.addEventListener("click", function () {
+      var note = cloudNotes[activeDetailNoteId], work = note && note.workId ? findWork(note.workId) : null;
+      if (!work) return;
+      if (detailDialog) detailDialog.close();
+      openStory(work.id);
+    });
+  }
+  if (detailListenBtn) {
+    detailListenBtn.addEventListener("click", function () {
+      var note = cloudNotes[activeDetailNoteId], work = note && note.workId ? findWork(note.workId) : null;
+      if (!work) return;
+      if (detailDialog) detailDialog.close();
+      openListenDialog(work.id);
+    });
   }
 
   renderWorkPicker();
