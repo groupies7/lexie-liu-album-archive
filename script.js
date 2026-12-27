@@ -2297,27 +2297,29 @@ function syncLocalReviewsToCloud() {
 
 function syncLocalPkToCloud() {
   if (!reviewClientId) reviewClientId = loadReviewClientId();
-  var matches = buildPkMatches(pkTournament), existing = cloudPkResults[reviewClientId], completed, champion, runnerUp, finalMatch;
-  if (!existing || !existing.deleted) {
-    completed = pkTournament.winners.length >= PK_MATCH_DEFS.length && matches[4] && matches[4].winnerId && matches[4].left && matches[4].right;
-    if (completed) {
-      champion = matches[4].winnerId;
-      finalMatch = matches[4];
-      runnerUp = finalMatch.left.id === champion ? finalMatch.right.id : finalMatch.left.id;
-      if (!existing || existing.deleted || existing.champion !== champion || existing.runnerUp !== runnerUp ||
-          (existing.winners || []).join(",") !== pkTournament.winners.join(",")) {
-        cloudPkResults[reviewClientId] = {
-          winners: pkTournament.winners.slice(),
-          champion: champion,
-          runnerUp: runnerUp,
-          updatedAt: Date.now()
-        };
-      }
-      return;
+  var matches = buildPkMatches(pkTournament), existing = cloudPkResults[reviewClientId], completed, champion, runnerUp, finalMatch, stamp;
+  completed = pkTournament.winners.length >= PK_MATCH_DEFS.length && matches[4] && matches[4].winnerId && matches[4].left && matches[4].right;
+  if (completed) {
+    champion = matches[4].winnerId;
+    finalMatch = matches[4];
+    runnerUp = finalMatch.left.id === champion ? finalMatch.right.id : finalMatch.left.id;
+    if (!existing || existing.deleted || existing.champion !== champion || existing.runnerUp !== runnerUp ||
+        (existing.winners || []).join(",") !== pkTournament.winners.join(",")) {
+      stamp = Math.max(Date.now(), (Number(existing && existing.updatedAt) || 0) + 1);
+      cloudPkResults[reviewClientId] = {
+        winners: pkTournament.winners.slice(),
+        champion: champion,
+        runnerUp: runnerUp,
+        updatedAt: stamp
+      };
     }
+    return;
   }
   if (existing && !existing.deleted) {
-    cloudPkResults[reviewClientId] = { deleted: true, updatedAt: Date.now() };
+    cloudPkResults[reviewClientId] = {
+      deleted: true,
+      updatedAt: Math.max(Date.now(), (Number(existing.updatedAt) || 0) + 1)
+    };
   }
 }
 
@@ -2497,6 +2499,7 @@ function renderAllRatingViews() {
   if (currentView === "ratings") renderRatings(getFilteredWorks());
   if (currentView === "compare") renderCompare();
   if (reviewDialog && reviewDialog.open && reviewWork) updateReviewUI(false);
+  if (typeof window.renderPkCommunity === "function") window.renderPkCommunity();
   if (typeof window.renderEncounterCommunity === "function") window.renderEncounterCommunity();
   if (typeof window.renderPersonaCommunity === "function") window.renderPersonaCommunity();
 }
