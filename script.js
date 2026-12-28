@@ -460,6 +460,10 @@ var currentFilter = "all",
     cloudPersonaShares = {},
     cloudPersonaAffirms = {},
     cloudPersonaReplies = {},
+    cloudCheckins = {},
+    cloudTrackLikes = {},
+    CHECKIN_HISTORY_DAYS = 60,
+    CHECKIN_MAX_VISITORS = 200,
     PERSONA_RESULT_KEYS = ["2029", "2030", "无限意识", "上线了", "幸福星", "Teenage Ramble"],
     replyUiState = { target: "", author: "", text: "", message: "" },
     communityCommentPage = 1,
@@ -2237,6 +2241,99 @@ function normalizeCloudPersonaShares(data) {
   return result;
 }
 
+function normalizeCloudCheckins(data) {
+  var result = {}, ids = [], i, j, clientId, item, dates, day, workId, cleanDates, sorted;
+  if (!data || typeof data !== "object") return result;
+  for (clientId in data) {
+    if (Object.prototype.hasOwnProperty.call(data, clientId) && clientId) ids.push(clientId);
+  }
+  ids.sort(function (a, b) {
+    return (Number(data[b] && data[b].updatedAt) || 0) - (Number(data[a] && data[a].updatedAt) || 0);
+  });
+  ids = ids.slice(0, CHECKIN_MAX_VISITORS);
+  for (i = 0; i < ids.length; i++) {
+    clientId = ids[i].slice(0, 80);
+    item = data[ids[i]];
+    if (!item || typeof item !== "object" || !item.dates || typeof item.dates !== "object") continue;
+    sorted = Object.keys(item.dates).filter(function (key) { return /^\d{4}-\d{2}-\d{2}$/.test(key); }).sort();
+    sorted = sorted.slice(-CHECKIN_HISTORY_DAYS);
+    cleanDates = {};
+    for (j = 0; j < sorted.length; j++) {
+      day = sorted[j];
+      workId = typeof item.dates[day] === "string" ? item.dates[day] : "";
+      if (workId && !findWork(workId)) workId = "";
+      cleanDates[day] = workId;
+    }
+    dates = result[clientId] = { dates: cleanDates, updatedAt: Number(item.updatedAt) || 0 };
+  }
+  return result;
+}
+
+function normalizeCloudTrackLikes(data) {
+  var result = {}, key, parts, work, index, bucket, clean = {}, clientId, value;
+  if (!data || typeof data !== "object") return result;
+  for (key in data) {
+    if (!Object.prototype.hasOwnProperty.call(data, key)) continue;
+    parts = String(key).split("::");
+    if (parts.length !== 2) continue;
+    work = findWork(parts[0]);
+    index = Number(parts[1]);
+    if (!work || !isFinite(index) || Math.floor(index) !== index || index < 0 || index >= getTrackList(work).length) continue;
+    bucket = data[key];
+    if (!bucket || typeof bucket !== "object") continue;
+    clean = {};
+    for (clientId in bucket) {
+      if (!Object.prototype.hasOwnProperty.call(bucket, clientId) || !clientId) continue;
+      value = bucket[clientId];
+      if (!value || typeof value !== "object") continue;
+      clean[clientId.slice(0, 80)] = { v: value.v ? 1 : 0, t: Number(value.t) || 0 };
+    }
+    if (Object.keys(clean).length) result[key] = clean;
+  }
+  return result;
+}
+
+function mergeCloudCheckins(target, source) {
+  var clientId, day, incoming, existing, changed = false, ids, i;
+  if (!source || typeof source !== "object") return false;
+  for (clientId in source) {
+    if (!Object.prototype.hasOwnProperty.call(source, clientId)) continue;
+    incoming = source[clientId];
+    if (!incoming || typeof incoming !== "object" || !incoming.dates || typeof incoming.dates !== "object") continue;
+    existing = target[clientId];
+    if (!existing || !existing.dates) {
+      target[clientId] = { dates: Object.assign({}, incoming.dates), updatedAt: Number(incoming.updatedAt) || 0 };
+      changed = true;
+      continue;
+    }
+    if ((Number(incoming.updatedAt) || 0) > (Number(existing.updatedAt) || 0)) {
+      for (day in incoming.dates) {
+        if (!Object.prototype.hasOwnProperty.call(incoming.dates, day)) continue;
+        if (existing.dates[day] !== incoming.dates[day]) { existing.dates[day] = incoming.dates[day]; changed = true; }
+      }
+      existing.updatedAt = Number(incoming.updatedAt) || 0;
+      changed = true;
+    }
+  }
+  ids = Object.keys(target);
+  if (ids.length > CHECKIN_MAX_VISITORS) {
+    ids.sort(function (a, b) { return (Number(target[b].updatedAt) || 0) - (Number(target[a].updatedAt) || 0); });
+    for (i = CHECKIN_MAX_VISITORS; i < ids.length; i++) { delete target[ids[i]]; changed = true; }
+  }
+  return changed;
+}
+
+function pruneCheckinHistory() {
+  var clientId, dates, sorted, i;
+  for (clientId in cloudCheckins) {
+    if (!Object.prototype.hasOwnProperty.call(cloudCheckins, clientId)) continue;
+    dates = cloudCheckins[clientId] && cloudCheckins[clientId].dates;
+    if (!dates || typeof dates !== "object") continue;
+    sorted = Object.keys(dates).sort();
+    for (i = 0; i < sorted.length - CHECKIN_HISTORY_DAYS; i++) delete dates[sorted[i]];
+  }
+}
+
 function mergeCloudKeyedMap(target, source, maxItems) {
   var id, incoming, existing, changed = false, count;
   if (!source || typeof source !== "object") return false;
@@ -2263,7 +2360,8 @@ function normalizeCloudData(data) {
         version: 1, updatedAt: 0, submissions: {}, replies: {},
         notes: {}, noteLikes: {}, noteReplies: {},
         pkResults: {}, pkSpeeches: {}, pkSpeechLikes: {}, pkSpeechReplies: {},
-        personaShares: {}, personaAffirms: {}, personaReplies: {}
+        personaShares: {}, personaAffirms: {}, personaReplies: {},
+        checkins: {}, trackLikes: {}
       }, workId, clientId, entry, work, tracks, i, value;
   if (!data || typeof data !== "object") return result;
   if (data.submissions && typeof data.submissions === "object") {
@@ -2307,6 +2405,8 @@ function normalizeCloudData(data) {
   result.personaShares = normalizeCloudPersonaShares(data.personaShares);
   result.personaAffirms = normalizeCloudNoteLikes(data.personaAffirms);
   result.personaReplies = normalizeNoteReplies(data.personaReplies);
+  result.checkins = normalizeCloudCheckins(data.checkins);
+  result.trackLikes = normalizeCloudTrackLikes(data.trackLikes);
   return result;
 }
 
@@ -2529,6 +2629,7 @@ function pruneOldTombstones() {
       }
     }
   }
+  pruneCheckinHistory();
 }
 
 function applyRemoteCloudData(remote) {
@@ -2546,6 +2647,8 @@ function applyRemoteCloudData(remote) {
   if (mergeCloudKeyedMap(cloudPersonaShares, remote.personaShares, 200)) changed = true;
   if (mergeCloudNoteLikes(cloudPersonaAffirms, remote.personaAffirms)) changed = true;
   if (mergeCloudReplies(cloudPersonaReplies, remote.personaReplies)) changed = true;
+  if (mergeCloudCheckins(cloudCheckins, remote.checkins)) changed = true;
+  if (mergeCloudNoteLikes(cloudTrackLikes, remote.trackLikes)) changed = true;
   pruneDeletedCommunityAttachments();
   return changed;
 }
@@ -2565,7 +2668,9 @@ function buildCloudPayload() {
     pkSpeechReplies: cloudPkSpeechReplies,
     personaShares: cloudPersonaShares,
     personaAffirms: cloudPersonaAffirms,
-    personaReplies: cloudPersonaReplies
+    personaReplies: cloudPersonaReplies,
+    checkins: cloudCheckins,
+    trackLikes: cloudTrackLikes
   };
 }
 
@@ -2726,6 +2831,8 @@ function renderAllRatingViews() {
   if (typeof window.renderPkCommunity === "function") window.renderPkCommunity();
   if (typeof window.renderEncounterCommunity === "function") window.renderEncounterCommunity();
   if (typeof window.renderPersonaCommunity === "function") window.renderPersonaCommunity();
+  if (typeof window.renderCheckinCommunity === "function") window.renderCheckinCommunity();
+  if (typeof window.renderTrackHeartCommunity === "function") window.renderTrackHeartCommunity();
 }
 
 function loadReviews() {
@@ -6030,6 +6137,8 @@ initCloudReviews();
   var labTabs = section.querySelectorAll("[data-lab-tab]");
   var dnaPanel = document.getElementById("dnaPanel");
   var personaPanel = document.getElementById("personaPanel");
+  var checkinPanel = document.getElementById("checkinPanel");
+  var heartPanel = document.getElementById("heartPanel");
   var dnaIdentity = document.getElementById("dnaIdentity");
   var dnaGlyph = document.getElementById("dnaGlyph");
   var dnaKicker = document.getElementById("dnaKicker");
@@ -6863,8 +6972,8 @@ initCloudReviews();
   window.renderPersonaCommunity = renderPersonaCommunity;
 
   function setLabTab(tab, shouldScroll) {
-    var nextTab = tab === "persona" ? "persona" : "dna", i, active;
-    currentTab = nextTab;
+    var validTabs = ["dna", "persona", "checkin", "heart"], i, active;
+    currentTab = validTabs.indexOf(tab) !== -1 ? tab : "dna";
     for (i = 0; i < labTabs.length; i++) {
       active = labTabs[i].getAttribute("data-lab-tab") === currentTab;
       labTabs[i].classList.toggle("is-active", active);
@@ -6873,10 +6982,22 @@ initCloudReviews();
     }
     dnaPanel.hidden = currentTab !== "dna";
     personaPanel.hidden = currentTab !== "persona";
+    if (checkinPanel) checkinPanel.hidden = currentTab !== "checkin";
+    if (heartPanel) heartPanel.hidden = currentTab !== "heart";
     if (currentTab === "dna") { if (dnaDirty || !dnaReady) renderDna(); }
-    else renderPersona();
+    else if (currentTab === "persona") renderPersona();
+    else if (currentTab === "checkin" && typeof window.renderCheckinCommunity === "function") window.renderCheckinCommunity();
+    else if (currentTab === "heart" && typeof window.renderTrackHeartCommunity === "function") window.renderTrackHeartCommunity();
     if (shouldScroll) section.scrollIntoView({ behavior: "smooth", block: "start" });
   }
+
+  window.getMyPersonaSummary = function () {
+    var state = loadQuizState(), outcome, data;
+    if (!state) return null;
+    outcome = scoreQuizAnswers(state.answers);
+    data = QUIZ_OUTCOMES[outcome.key];
+    return data ? { key: data.key, name: data.name, en: data.en, glyph: data.glyph, color: data.color } : null;
+  };
 
   function drawCanvasRoundRect(context, x, y, width, height, radius) {
     if (typeof drawRoundedRect === "function") drawRoundedRect(context, x, y, width, height, radius);
@@ -7410,5 +7531,509 @@ initCloudReviews();
       container = container.parentNode;
     }
   }, true);
+})();
+
+/* 每日听歌签到 · 单曲红心收藏夹 · 年度听歌档案卡 */
+(function initCommunityExtras() {
+  var checkinGrid = document.getElementById("checkinWorkGrid"),
+      checkinSubmitBtn = document.getElementById("checkinSubmitBtn"),
+      checkinStatus = document.getElementById("checkinStatus"),
+      checkinStreak = document.getElementById("checkinStreak"),
+      checkinTotal = document.getElementById("checkinTotal"),
+      checkinLast = document.getElementById("checkinLast"),
+      checkinCalendarGrid = document.getElementById("checkinGrid"),
+      checkinMonthLabel = document.getElementById("checkinMonthLabel"),
+      checkinDayHint = document.getElementById("checkinDayHint"),
+      checkinHotList = document.getElementById("checkinHotList"),
+      checkinPrevMonth = document.getElementById("checkinPrevMonth"),
+      checkinNextMonth = document.getElementById("checkinNextMonth"),
+      heartWorks = document.getElementById("heartWorks"),
+      heartMineList = document.getElementById("heartMineList"),
+      heartMineCount = document.getElementById("heartMineCount"),
+      heartTopList = document.getElementById("heartTopList"),
+      heartCopyBtn = document.getElementById("heartCopyBtn"),
+      annualCardBtn = document.getElementById("annualCardBtn");
+  if (!checkinGrid || !heartWorks || !annualCardBtn) return;
+
+  var now = new Date(), selectedWorkId = "",
+      viewMonth = new Date(now.getFullYear(), now.getMonth(), 1), selectedDay = "";
+
+  function drawCanvasRoundRect(context, x, y, width, height, radius) {
+    if (typeof drawRoundedRect === "function") drawRoundedRect(context, x, y, width, height, radius);
+    else { context.beginPath(); context.rect(x, y, width, height); }
+  }
+
+  function pad2(n) { return n < 10 ? "0" + n : String(n); }
+  function formatLocalDate(date) {
+    return date.getFullYear() + "-" + pad2(date.getMonth() + 1) + "-" + pad2(date.getDate());
+  }
+  function shiftDate(dateStr, delta) {
+    var parts = String(dateStr).split("-"), d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+    d.setDate(d.getDate() + delta);
+    return formatLocalDate(d);
+  }
+  function ensureClientId() {
+    if (!reviewClientId) reviewClientId = loadReviewClientId();
+    return reviewClientId;
+  }
+  function getMyCheckinDates() {
+    var clientId = ensureClientId(), entry = cloudCheckins[clientId];
+    return entry && entry.dates && typeof entry.dates === "object" ? entry.dates : {};
+  }
+  function getCheckinStreak(dates, today) {
+    var cursor = dates[today] ? today : shiftDate(today, -1), streak = 0;
+    while (dates[cursor]) { streak++; cursor = shiftDate(cursor, -1); }
+    return streak;
+  }
+  function getTodayHot(today) {
+    var counts = {}, clientId, dates, dayWork, list = [], id;
+    for (clientId in cloudCheckins) {
+      if (!Object.prototype.hasOwnProperty.call(cloudCheckins, clientId)) continue;
+      dates = cloudCheckins[clientId] && cloudCheckins[clientId].dates;
+      if (!dates || typeof dates !== "object") continue;
+      dayWork = dates[today];
+      if (dayWork && findWork(dayWork)) counts[dayWork] = (counts[dayWork] || 0) + 1;
+    }
+    for (id in counts) {
+      if (Object.prototype.hasOwnProperty.call(counts, id)) list.push({ work: findWork(id), count: counts[id] });
+    }
+    list.sort(function (a, b) { return b.count - a.count; });
+    return list;
+  }
+
+  function renderCheckinCommunity() {
+    var today = formatLocalDate(new Date()), dates = getMyCheckinDates(),
+        myToday = dates[today], html = "", i, work, active, count, streak,
+        y = viewMonth.getFullYear(), m = viewMonth.getMonth(), firstDay, daysInMonth,
+        dayStr, dayWork, dayWorkObj, classes, hot, maxHot = 1;
+
+    for (i = 0; i < works.length; i++) {
+      work = works[i];
+      active = selectedWorkId === work.id;
+      html += '<button type="button" class="checkin-work' + (active ? ' is-active' : '') + '" data-checkin-work="' +
+        escapeReviewHtml(work.id) + '" aria-pressed="' + active + '">' +
+        '<img src="' + escapeReviewHtml(work.cover) + '" alt="" loading="lazy">' +
+        '<span>' + escapeReviewHtml(work.title) + '</span></button>';
+    }
+    checkinGrid.innerHTML = html;
+    checkinSubmitBtn.disabled = !selectedWorkId || !findWork(selectedWorkId);
+    checkinSubmitBtn.textContent = myToday ? "更新今日打卡" : "今天听了它";
+    count = Object.keys(dates).length;
+    streak = getCheckinStreak(dates, today);
+    checkinStreak.textContent = streak + " 天";
+    checkinTotal.textContent = count + " 天";
+    checkinLast.textContent = myToday && findWork(myToday) ? "《" + findWork(myToday).title + "》" : "还没打卡";
+    checkinStatus.textContent = myToday && findWork(myToday)
+      ? "今天已打卡《" + findWork(myToday).title + "》，换一张专辑可更新记录。"
+      : "选一张作品后点「今天听了它」，记录会同步到你的日历。";
+
+    checkinMonthLabel.textContent = y + " 年 " + (m + 1) + " 月";
+    firstDay = new Date(y, m, 1).getDay();
+    daysInMonth = new Date(y, m + 1, 0).getDate();
+    html = "";
+    for (i = 0; i < firstDay; i++) html += '<span class="checkin-day is-empty" aria-hidden="true"></span>';
+    for (i = 1; i <= daysInMonth; i++) {
+      dayStr = y + "-" + pad2(m + 1) + "-" + pad2(i);
+      dayWork = dates[dayStr];
+      dayWorkObj = dayWork ? findWork(dayWork) : null;
+      classes = "checkin-day" + (dayWorkObj ? " is-checked" : "") + (dayStr === today ? " is-today" : "") +
+        (dayStr === selectedDay ? " is-selected" : "");
+      html += '<button type="button" class="' + classes + '" data-checkin-day="' + dayStr + '"' +
+        (dayWorkObj ? ' style="--day-color:' + escapeReviewHtml(dayWorkObj.color) + '"' : "") +
+        ' aria-label="' + dayStr + (dayWorkObj ? " 听了《" + escapeReviewHtml(dayWorkObj.title) + "》" : " 未打卡") +
+        '">' + i + (dayWorkObj ? "<i></i>" : "") + "</button>";
+    }
+    checkinCalendarGrid.innerHTML = html;
+
+    hot = getTodayHot(today);
+    for (i = 0; i < hot.length; i++) if (hot[i].count > maxHot) maxHot = hot[i].count;
+    if (!hot.length) {
+      checkinHotList.innerHTML = '<p class="checkin-hot-empty">今天还没有人打卡，来当第一个吧。</p>';
+    } else {
+      html = "";
+      for (i = 0; i < hot.length; i++) {
+        html += '<div class="checkin-hot-row"><span>' + escapeReviewHtml(hot[i].work.title) + '</span>' +
+          '<i><b style="width:' + Math.round((hot[i].count / maxHot) * 100) + '%"></b></i>' +
+          '<strong>' + hot[i].count + ' 人</strong></div>';
+      }
+      checkinHotList.innerHTML = html;
+    }
+  }
+
+  function handleCheckinSubmit() {
+    var clientId = ensureClientId(), today = formatLocalDate(new Date()), entry, stamp, work;
+    if (!selectedWorkId) return;
+    work = findWork(selectedWorkId);
+    if (!work) return;
+    entry = cloudCheckins[clientId];
+    if (!entry || typeof entry !== "object") entry = cloudCheckins[clientId] = { dates: {}, updatedAt: 0 };
+    if (!entry.dates || typeof entry.dates !== "object") entry.dates = {};
+    stamp = Math.max(Date.now(), (Number(entry.updatedAt) || 0) + 1);
+    entry.dates[today] = selectedWorkId;
+    entry.updatedAt = stamp;
+    pruneCheckinHistory();
+    renderCheckinCommunity();
+    scheduleCloudSync(true);
+    showToast("今日打卡已同步 · 《" + work.title + "》", null, null, null, 3200);
+  }
+
+  function trackKeyOf(workId, index) { return workId + "::" + index; }
+  function parseTrackKey(key) {
+    var parts = String(key).split("::"), work = findWork(parts[0]), index = Number(parts[1]);
+    if (!work || !isFinite(index) || Math.floor(index) !== index || index < 0 || index >= getTrackList(work).length) return null;
+    return { key: key, work: work, index: index, name: String(getTrackList(work)[index]).trim() };
+  }
+  function countTrackLikes(bucket) {
+    var clientId, count = 0;
+    if (!bucket || typeof bucket !== "object") return 0;
+    for (clientId in bucket) {
+      if (Object.prototype.hasOwnProperty.call(bucket, clientId) && bucket[clientId] && bucket[clientId].v) count++;
+    }
+    return count;
+  }
+  function getMyHeartedTracks() {
+    var clientId = ensureClientId(), key, bucket, out = [], parsed;
+    for (key in cloudTrackLikes) {
+      if (!Object.prototype.hasOwnProperty.call(cloudTrackLikes, key)) continue;
+      bucket = cloudTrackLikes[key];
+      if (!bucket || !bucket[clientId] || !bucket[clientId].v) continue;
+      parsed = parseTrackKey(key);
+      if (parsed) out.push(parsed);
+    }
+    out.sort(function (a, b) { return works.indexOf(a.work) - works.indexOf(b.work) || a.index - b.index; });
+    return out;
+  }
+  function handleTrackHeartToggle(key) {
+    var clientId = ensureClientId(), bucket = cloudTrackLikes[key];
+    if (!bucket || typeof bucket !== "object") bucket = cloudTrackLikes[key] = {};
+    toggleCloudLike(bucket, clientId);
+    renderTrackHeartCommunity();
+    scheduleCloudSync(true);
+  }
+  function copyToClipboard(text, message) {
+    function fallback() {
+      var field = document.createElement("textarea");
+      field.value = text;
+      field.style.position = "fixed";
+      field.style.opacity = "0";
+      document.body.appendChild(field);
+      field.select();
+      try { document.execCommand("copy"); showToast(message); } catch (error) { showToast("复制失败，请手动选中复制"); }
+      document.body.removeChild(field);
+    }
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+      navigator.clipboard.writeText(text).then(function () { showToast(message); }).catch(fallback);
+    } else fallback();
+  }
+
+  function renderTrackHeartCommunity() {
+    var clientId = ensureClientId(), html = "", i, j, work, trackList, name, key, liked, count, parsed,
+        mine = getMyHeartedTracks(), top = [], topMax = 1;
+    for (i = 0; i < works.length; i++) {
+      work = works[i];
+      trackList = getTrackList(work);
+      html += '<div class="heart-work"><div class="heart-work-head"><img src="' + escapeReviewHtml(work.cover) +
+        '" alt="" loading="lazy"><strong>《' + escapeReviewHtml(work.title) + '》</strong><span>' + trackList.length + ' 首</span></div><div class="heart-track-list">';
+      for (j = 0; j < trackList.length; j++) {
+        name = String(trackList[j]).trim();
+        key = trackKeyOf(work.id, j);
+        liked = Boolean(cloudTrackLikes[key] && cloudTrackLikes[key][clientId] && cloudTrackLikes[key][clientId].v);
+        count = countTrackLikes(cloudTrackLikes[key]);
+        html += '<button type="button" class="heart-track' + (liked ? " is-liked" : "") + '" data-heart-track="' +
+          escapeReviewHtml(key) + '" aria-pressed="' + liked + '"><span class="heart-icon" aria-hidden="true">' +
+          (liked ? "♥" : "♡") + '</span><span class="heart-name">' + escapeReviewHtml(name) + '</span>' +
+          (count ? '<span class="heart-count">' + count + '</span>' : "") + "</button>";
+      }
+      html += "</div></div>";
+    }
+    heartWorks.innerHTML = html;
+
+    heartMineCount.textContent = String(mine.length);
+    heartCopyBtn.disabled = !mine.length;
+    if (!mine.length) {
+      heartMineList.innerHTML = '<p class="heart-empty">还没有红心单曲，点上面的 ♡ 收藏吧。</p>';
+    } else {
+      html = "";
+      for (i = 0; i < mine.length; i++) {
+        html += '<div class="heart-mine-item"><span>' + escapeReviewHtml(mine[i].name) + '</span><small>《' +
+          escapeReviewHtml(mine[i].work.title) + '》</small></div>';
+      }
+      heartMineList.innerHTML = html;
+    }
+
+    for (key in cloudTrackLikes) {
+      if (!Object.prototype.hasOwnProperty.call(cloudTrackLikes, key)) continue;
+      count = countTrackLikes(cloudTrackLikes[key]);
+      if (!count) continue;
+      parsed = parseTrackKey(key);
+      if (parsed) top.push({ item: parsed, count: count });
+    }
+    top.sort(function (a, b) { return b.count - a.count; });
+    top = top.slice(0, 10);
+    for (i = 0; i < top.length; i++) if (top[i].count > topMax) topMax = top[i].count;
+    if (!top.length) {
+      heartTopList.innerHTML = '<p class="heart-empty">还没有全站红心数据。</p>';
+    } else {
+      html = "";
+      for (i = 0; i < top.length; i++) {
+        html += '<div class="heart-top-row"><span class="heart-rank">' + (i + 1) + '</span><div><strong>' +
+          escapeReviewHtml(top[i].item.name) + '</strong><small>《' + escapeReviewHtml(top[i].item.work.title) +
+          '》</small><i><b style="width:' + Math.round((top[i].count / topMax) * 100) + '%"></b></i></div><span class="heart-top-count">' +
+          top[i].count + '</span></div>';
+      }
+      heartTopList.innerHTML = html;
+    }
+  }
+
+  checkinGrid.addEventListener("click", function (event) {
+    var button = event.target.closest ? event.target.closest("[data-checkin-work]") : null;
+    if (!button) return;
+    selectedWorkId = button.getAttribute("data-checkin-work");
+    renderCheckinCommunity();
+  });
+  checkinSubmitBtn.addEventListener("click", handleCheckinSubmit);
+  checkinPrevMonth.addEventListener("click", function () {
+    viewMonth = new Date(viewMonth.getFullYear(), viewMonth.getMonth() - 1, 1);
+    selectedDay = "";
+    checkinDayHint.textContent = "点选有记号的日期，查看那天听的专辑。";
+    renderCheckinCommunity();
+  });
+  checkinNextMonth.addEventListener("click", function () {
+    var current = new Date();
+    var next = new Date(viewMonth.getFullYear(), viewMonth.getMonth() + 1, 1);
+    if (next.getFullYear() > current.getFullYear() || (next.getFullYear() === current.getFullYear() && next.getMonth() > current.getMonth())) return;
+    viewMonth = next;
+    selectedDay = "";
+    checkinDayHint.textContent = "点选有记号的日期，查看那天听的专辑。";
+    renderCheckinCommunity();
+  });
+  checkinCalendarGrid.addEventListener("click", function (event) {
+    var button = event.target.closest ? event.target.closest("[data-checkin-day]") : null;
+    if (!button) return;
+    var day = button.getAttribute("data-checkin-day"), workId = getMyCheckinDates()[day], work = workId ? findWork(workId) : null;
+    selectedDay = day;
+    checkinDayHint.textContent = work ? day + " · 听了《" + work.title + "》" : day + " · 这天没有打卡";
+    renderCheckinCommunity();
+  });
+  heartWorks.addEventListener("click", function (event) {
+    var button = event.target.closest ? event.target.closest("[data-heart-track]") : null;
+    if (button) handleTrackHeartToggle(button.getAttribute("data-heart-track"));
+  });
+  heartCopyBtn.addEventListener("click", function () {
+    var mine = getMyHeartedTracks(), lines = ["我的刘柏辛单曲红心歌单", ""];
+    if (!mine.length) return;
+    for (var i = 0; i < mine.length; i++) lines.push((i + 1) + ". " + mine[i].name + " — 《" + mine[i].work.title + "》");
+    copyToClipboard(lines.join("\n"), "红心歌单已复制");
+  });
+
+  window.renderCheckinCommunity = renderCheckinCommunity;
+  window.renderTrackHeartCommunity = renderTrackHeartCommunity;
+  window.getMyAnnualSnapshot = function () {
+    var clientId = ensureClientId(), scores = [], rated = 0, sum = 0, topWork = null, topScore = -1,
+        dates = getMyCheckinDates(), today = formatLocalDate(new Date()),
+        pk = cloudPkResults[clientId];
+    for (var i = 0; i < works.length; i++) {
+      var work = works[i], review = peekWorkReview(work), score = getReviewScore(review);
+      scores.push({ work: work, score: score });
+      if (score !== null) {
+        rated++;
+        sum += score;
+        if (score > topScore) { topScore = score; topWork = work; }
+      }
+    }
+    return {
+      year: today.slice(0, 4),
+      scores: scores,
+      rated: rated,
+      average: rated ? Math.round((sum / rated) * 10) / 10 : null,
+      topWork: topWork,
+      persona: typeof window.getMyPersonaSummary === "function" ? window.getMyPersonaSummary() : null,
+      champion: pk && !pk.deleted && findWork(pk.champion) ? findWork(pk.champion) : null,
+      checkinDays: Object.keys(dates).length,
+      streak: getCheckinStreak(dates, today),
+      heartCount: getMyHeartedTracks().length
+    };
+  };
+
+  renderCheckinCommunity();
+  renderTrackHeartCommunity();
+
+  /* 年度听歌档案卡：复用收藏海报弹窗进行预览与下载 */
+  function drawAnnualCard(snapshot, covers) {
+    var canvas = document.createElement("canvas"), context = canvas.getContext("2d");
+    var width = 1080, height = 1440, x = 64, y = 96, i, barX, barY, value, label;
+    if (!context) return Promise.reject(new Error("当前浏览器不支持 Canvas"));
+    canvas.width = width;
+    canvas.height = height;
+    var background = context.createLinearGradient(0, 0, width, height);
+    background.addColorStop(0, "#231b17");
+    background.addColorStop(0.5, "#151110");
+    background.addColorStop(1, "#0d0b0a");
+    context.fillStyle = background;
+    context.fillRect(0, 0, width, height);
+
+    var accent = snapshot.persona && snapshot.persona.color ? snapshot.persona.color : "#d9b18a";
+    var glow = context.createRadialGradient(880, 90, 20, 880, 90, 620);
+    glow.addColorStop(0, accent + "3d");
+    glow.addColorStop(0.6, accent + "0d");
+    glow.addColorStop(1, "rgba(0,0,0,0)");
+    context.fillStyle = glow;
+    context.fillRect(0, 0, width, 780);
+
+    context.fillStyle = accent;
+    context.font = '600 22px "Helvetica Neue", "PingFang SC", "Microsoft YaHei", Arial, sans-serif';
+    context.fillText("LEXIE LIU · LISTENING ARCHIVE", x, 72);
+    context.fillStyle = "#8f8379";
+    context.font = '400 16px ui-monospace, "SFMono-Regular", Consolas, monospace';
+    context.textAlign = "right";
+    context.fillText(snapshot.year + " PERSONAL REPORT", width - x, 72);
+    context.textAlign = "left";
+
+    for (i = 0; i < covers.length && i < 6; i++) {
+      var cx = x + i * 160, cy = 116, cw = 148, ch = 148;
+      context.save();
+      if (typeof drawCanvasRoundRect === "function") drawCanvasRoundRect(context, cx, cy, cw, ch, 12);
+      else context.rect(cx, cy, cw, ch);
+      context.clip();
+      if (covers[i]) {
+        var img = covers[i], ratio = Math.max(cw / img.width, ch / img.height),
+            sw = cw / ratio, sh = ch / ratio, sx = (img.width - sw) / 2, sy = (img.height - sh) / 2;
+        context.drawImage(img, sx, sy, sw, sh, cx, cy, cw, ch);
+      }
+      context.restore();
+    }
+    y = 306;
+    context.fillStyle = "#f4ede5";
+    context.font = '600 44px "Noto Serif SC", "Songti SC", "SimSun", Georgia, serif';
+    context.fillText("我的 " + snapshot.year + " 听歌档案", x, y);
+    context.fillStyle = "#b9aea4";
+    context.font = '400 18px "Noto Serif SC", "Songti SC", "SimSun", Georgia, serif';
+    context.fillText("由你在刘柏辛作品档案里留下的真实记录汇成", x, y + 34);
+
+    var stats = [
+      { label: "已评分作品", value: snapshot.rated + " / " + works.length },
+      { label: "我的平均分", value: snapshot.average === null ? "—" : snapshot.average.toFixed(1) },
+      { label: "累计签到", value: snapshot.checkinDays + " 天" },
+      { label: "连续签到", value: snapshot.streak + " 天" }
+    ];
+    y = 392;
+    for (i = 0; i < stats.length; i++) {
+      var sx = x + (i % 2) * 488, sy = y + Math.floor(i / 2) * 116;
+      context.fillStyle = "rgba(244,237,229,0.06)";
+      if (typeof drawCanvasRoundRect === "function") drawCanvasRoundRect(context, sx, sy, 464, 96, 14);
+      else context.rect(sx, sy, 464, 96);
+      context.fill();
+      context.fillStyle = "#a99d93";
+      context.font = '400 16px "PingFang SC", "Microsoft YaHei", Arial, sans-serif';
+      context.fillText(stats[i].label, sx + 24, sy + 34);
+      context.fillStyle = "#f4ede5";
+      context.font = '600 30px "Helvetica Neue", "PingFang SC", "Microsoft YaHei", Arial, sans-serif';
+      context.fillText(stats[i].value, sx + 24, sy + 74);
+    }
+
+    y = 650;
+    context.fillStyle = accent;
+    context.font = '600 20px "PingFang SC", "Microsoft YaHei", Arial, sans-serif';
+    context.fillText("PROFILE & HIGHLIGHTS", x, y);
+    y += 44;
+    var highlights = [
+      ["专辑人格", snapshot.persona ? snapshot.persona.name + " · " + snapshot.persona.en : "尚未测过"],
+      ["PK 冠军", snapshot.champion ? "《" + snapshot.champion.title + "》" : "还没决出"],
+      ["最爱作品", snapshot.topWork ? "《" + snapshot.topWork.title + "》" : "还没打分"],
+      ["红心单曲", snapshot.heartCount + " 首"]
+    ];
+    for (i = 0; i < highlights.length; i++) {
+      label = highlights[i][0];
+      context.fillStyle = "#a99d93";
+      context.font = '400 17px "PingFang SC", "Microsoft YaHei", Arial, sans-serif';
+      context.fillText(label, x, y);
+      context.fillStyle = "#f4ede5";
+      context.font = '500 18px "Noto Serif SC", "Songti SC", Georgia, serif';
+      context.textAlign = "right";
+      context.fillText(String(highlights[i][1]).slice(0, 42), width - x, y);
+      context.textAlign = "left";
+      context.strokeStyle = "rgba(244,237,229,0.12)";
+      context.lineWidth = 1;
+      context.beginPath();
+      context.moveTo(x, y + 14);
+      context.lineTo(width - x, y + 14);
+      context.stroke();
+      y += 52;
+    }
+
+    y += 24;
+    context.fillStyle = accent;
+    context.font = '600 20px "PingFang SC", "Microsoft YaHei", Arial, sans-serif';
+    context.fillText("六张作品 · 我的评分", x, y);
+    barY = y + 34;
+    for (i = 0; i < snapshot.scores.length; i++) {
+      value = snapshot.scores[i].score;
+      context.fillStyle = "#e3d8ce";
+      context.font = '400 17px "Noto Serif SC", "Songti SC", Georgia, serif';
+      context.fillText("《" + snapshot.scores[i].work.title + "》", x, barY);
+      barX = x + 260;
+      context.fillStyle = "rgba(244,237,229,0.10)";
+      if (typeof drawCanvasRoundRect === "function") drawCanvasRoundRect(context, barX, barY - 14, 600, 14, 7);
+      else context.rect(barX, barY - 14, 600, 14);
+      context.fill();
+      if (value !== null) {
+        context.fillStyle = snapshot.scores[i].work.color || accent;
+        if (typeof drawCanvasRoundRect === "function") drawCanvasRoundRect(context, barX, barY - 14, Math.max(8, 600 * value / 10), 14, 7);
+        else context.rect(barX, barY - 14, Math.max(8, 600 * value / 10), 14);
+        context.fill();
+      }
+      context.fillStyle = "#f4ede5";
+      context.font = '500 17px "Helvetica Neue", Arial, sans-serif';
+      context.textAlign = "right";
+      context.fillText(value === null ? "—" : value.toFixed(1), width - x, barY);
+      context.textAlign = "left";
+      barY += 46;
+    }
+
+    context.strokeStyle = "rgba(244,237,229,0.16)";
+    context.beginPath();
+    context.moveTo(x, 1352);
+    context.lineTo(width - x, 1352);
+    context.stroke();
+    context.fillStyle = "#a99d93";
+    context.font = '400 15px "PingFang SC", "Microsoft YaHei", Arial, sans-serif';
+    context.fillText("LEXIE LIU ALBUM ARCHIVE · " + formatLocalDate(new Date()), x, 1394);
+    context.textAlign = "right";
+    context.fillText("groupies7.github.io", width - x, 1394);
+    context.textAlign = "left";
+
+    return new Promise(function (resolve, reject) {
+      if (typeof canvas.toBlob === "function") canvas.toBlob(function (blob) {
+        blob ? resolve(blob) : reject(new Error("图片生成失败"));
+      }, "image/png");
+      else reject(new Error("当前浏览器不支持 PNG 导出"));
+    });
+  }
+
+  annualCardBtn.addEventListener("click", function () {
+    if (!posterDialog || !posterPreview) return;
+    var snapshot = window.getMyAnnualSnapshot();
+    posterDialog.style.setProperty("--scroll-accent", snapshot.persona && snapshot.persona.color ? snapshot.persona.color : "#d9b18a");
+    posterDialogTitle.textContent = "年度听歌档案卡";
+    posterStatus.textContent = "正在生成年度听歌档案卡…";
+    posterPreview.removeAttribute("src");
+    downloadPoster.disabled = true;
+    currentPosterBlob = null;
+    if (!posterDialog.open) posterDialog.showModal();
+    Promise.all(works.map(function (work) { return loadPosterImage(work.cover); })).then(function (covers) {
+      return drawAnnualCard(snapshot, covers);
+    }).then(function (blob) {
+      if (currentPosterUrl) URL.revokeObjectURL(currentPosterUrl);
+      currentPosterBlob = blob;
+      currentPosterFileName = "刘柏辛-年度听歌档案卡-" + snapshot.year + ".png";
+      currentPosterUrl = URL.createObjectURL(blob);
+      posterPreview.src = currentPosterUrl;
+      posterStatus.textContent = "年度听歌档案卡已生成，可以下载保存。";
+      downloadPoster.disabled = false;
+    }).catch(function (error) {
+      console.error(error);
+      posterStatus.textContent = "年度听歌档案卡生成失败，请稍后重试。";
+    });
+  });
 })();
 

@@ -375,6 +375,8 @@
         <div class="lab-switch" role="tablist" aria-label="聆听实验室功能">
           <button class="lab-tab is-active" id="dnaTab" type="button" role="tab" aria-selected="true" aria-controls="dnaPanel" data-lab-tab="dna">我的听歌档案</button>
           <button class="lab-tab" id="personaTab" type="button" role="tab" aria-selected="false" aria-controls="personaPanel" data-lab-tab="persona" tabindex="-1">专辑人格测试</button>
+          <button class="lab-tab" id="checkinTab" type="button" role="tab" aria-selected="false" aria-controls="checkinPanel" data-lab-tab="checkin" tabindex="-1">每日听歌签到</button>
+          <button class="lab-tab" id="heartTab" type="button" role="tab" aria-selected="false" aria-controls="heartPanel" data-lab-tab="heart" tabindex="-1">单曲红心</button>
         </div>
       </div>
 
@@ -539,6 +541,69 @@
           <div class="persona-share-list" id="personaShareList"></div>
         </section>
       </div>
+
+      <div class="lab-panel checkin-panel" id="checkinPanel" role="tabpanel" aria-labelledby="checkinTab" hidden>
+        <div class="checkin-layout">
+          <section class="checkin-today" aria-labelledby="checkinTodayTitle">
+            <p class="eyebrow">DAILY LISTENING CHECK-IN</p>
+            <h3 id="checkinTodayTitle">今天在听哪一张？</h3>
+            <p class="checkin-lead">选一张正在反复播放的作品，留下一笔今日打卡。每天可换一次，只记你自己的日历。</p>
+            <div class="checkin-work-grid" id="checkinWorkGrid" role="group" aria-label="选择今天在听的专辑"></div>
+            <button class="lab-primary checkin-submit" id="checkinSubmitBtn" type="button" disabled>今天听了它</button>
+            <p class="checkin-status" id="checkinStatus" aria-live="polite"></p>
+            <div class="checkin-stats">
+              <div><span>连续签到</span><strong id="checkinStreak">0 天</strong></div>
+              <div><span>累计签到</span><strong id="checkinTotal">0 天</strong></div>
+              <div><span>今日打卡</span><strong id="checkinLast">还没打卡</strong></div>
+            </div>
+          </section>
+          <section class="checkin-calendar" aria-labelledby="checkinCalendarTitle">
+            <div class="checkin-calendar-head">
+              <div>
+                <p class="eyebrow">CHECK-IN CALENDAR</p>
+                <h3 id="checkinCalendarTitle">月度签到日历</h3>
+              </div>
+              <div class="checkin-month-nav">
+                <button type="button" id="checkinPrevMonth" aria-label="上个月">←</button>
+                <span id="checkinMonthLabel"></span>
+                <button type="button" id="checkinNextMonth" aria-label="下个月">→</button>
+              </div>
+            </div>
+            <div class="checkin-weekdays" aria-hidden="true"><span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span></div>
+            <div class="checkin-grid" id="checkinGrid"></div>
+            <p class="checkin-day-hint" id="checkinDayHint" aria-live="polite">点选有记号的日期，查看那天听的专辑。</p>
+            <div class="checkin-hot">
+              <p class="eyebrow">TODAY'S COMMUNITY</p>
+              <h4>今天大家都在听</h4>
+              <div id="checkinHotList"></div>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <div class="lab-panel heart-panel" id="heartPanel" role="tabpanel" aria-labelledby="heartTab" hidden>
+        <div class="heart-layout">
+          <section class="heart-picker" aria-labelledby="heartPickerTitle">
+            <p class="eyebrow">TRACK HEARTS</p>
+            <h3 id="heartPickerTitle">把喜欢的单曲收进红心</h3>
+            <p class="heart-lead">点一下曲名旁的 ♥ 收藏或取消，所有人的红心会汇总成全站单曲榜。</p>
+            <div class="heart-works" id="heartWorks"></div>
+          </section>
+          <aside class="heart-side">
+            <section class="heart-mine" aria-labelledby="heartMineTitle">
+              <p class="eyebrow">MY PLAYLIST</p>
+              <h3 id="heartMineTitle">我的红心歌单 <span id="heartMineCount">0</span></h3>
+              <div class="heart-mine-list" id="heartMineList"></div>
+              <button class="lab-secondary" id="heartCopyBtn" type="button" disabled>复制我的歌单</button>
+            </section>
+            <section class="heart-top" aria-labelledby="heartTopTitle">
+              <p class="eyebrow">COMMUNITY TOP 10</p>
+              <h3 id="heartTopTitle">全站最红心单曲</h3>
+              <div class="heart-top-list" id="heartTopList"></div>
+            </section>
+          </aside>
+        </div>
+      </div>
     </section>
 
     <section class="poster-studio" id="posterStudio" aria-labelledby="posterStudioTitle">
@@ -552,6 +617,10 @@
         <select id="posterWorkSelect" aria-label="选择要生成海报的收藏专辑"></select>
         <button id="homePosterButton" type="button" disabled>请先收藏专辑</button>
         <p class="poster-studio-hint" id="posterStudioHint" aria-live="polite">还没有收藏作品。</p>
+        <div class="poster-studio-extra">
+          <button id="annualCardBtn" type="button">生成年度听歌档案卡</button>
+          <p class="poster-studio-hint">汇总评分、人格、PK 冠军、签到与红心，生成一张可保存的图片。</p>
+        </div>
       </div>
     </section>
   </main>
