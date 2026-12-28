@@ -4825,7 +4825,7 @@ initCloudReviews();
   }
 
   function renderEncounterCommunity() {
-    var notes = [], note, id, likeInfo, replies, reply, open, html = "", i, j, workLabel, moodHtml, replyHtml, mine, likeCount;
+    var notes = [], note, id, likeInfo, replies, reply, open, html = "", i, j, workLabel, moodHtml, replyHtml, mine, likeCount, coverWork, coverStyle;
     if (!communityBox || !communityList) return;
     notes = getActiveNoteList();
     if (!notes.length) {
@@ -4843,11 +4843,19 @@ initCloudReviews();
       id = escapeReviewHtml(note.id);
       mine = note.owner === reviewClientId;
       workLabel = note.workId ? getWorkLabel(note.workId) : "";
+      coverWork = note.workId && typeof findWork === "function" ? findWork(note.workId) : null;
+      coverStyle = "";
+      if (coverWork && coverWork.cover) {
+        coverStyle = ' style="--note-cover: url(' + escapeReviewHtml(coverWork.cover) +
+          '); --note-accent: ' + escapeReviewHtml(coverWork.coverAccent || coverWork.color || "var(--accent)") +
+          '; --note-position: ' + escapeReviewHtml(coverWork.coverPosition || "50% 35%") + ';"';
+      }
       likeInfo = getNoteLikeInfo(note.id);
       likeCount = likeInfo.count;
       replies = (cloudNoteReplies[note.id] || []).filter(function (item) { return !item.deleted; });
       open = encounterReplyUi.noteId === note.id;
-      html += '<article class="enc-note-card' + (mine ? ' is-mine' : '') + '" data-note-id="' + id + '">';
+      html += '<article class="enc-note-card' + (mine ? ' is-mine' : '') + (coverStyle ? ' has-cover' : '') +
+        '" data-note-id="' + id + '"' + coverStyle + '>';
       html += '<div class="enc-note-head"><div><p class="enc-note-kicker">' +
         (workLabel ? '因《' + escapeReviewHtml(workLabel) + '》相遇' : 'ENCOUNTER NOTE') +
         '</p><h4 class="enc-note-title" data-note-detail="' + id + '">' + escapeReviewHtml(note.title || "我与刘柏辛的相遇") + '</h4></div>' +
