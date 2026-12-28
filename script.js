@@ -2833,6 +2833,7 @@ function renderAllRatingViews() {
   if (typeof window.renderPersonaCommunity === "function") window.renderPersonaCommunity();
   if (typeof window.renderCheckinCommunity === "function") window.renderCheckinCommunity();
   if (typeof window.renderTrackHeartCommunity === "function") window.renderTrackHeartCommunity();
+  if (typeof window.renderBlindQuiz === "function") window.renderBlindQuiz();
 }
 
 function loadReviews() {
@@ -6972,7 +6973,7 @@ initCloudReviews();
   window.renderPersonaCommunity = renderPersonaCommunity;
 
   function setLabTab(tab, shouldScroll) {
-    var validTabs = ["dna", "persona", "checkin", "heart"], i, active;
+    var validTabs = ["dna", "persona", "checkin", "heart", "blind"], i, active;
     currentTab = validTabs.indexOf(tab) !== -1 ? tab : "dna";
     for (i = 0; i < labTabs.length; i++) {
       active = labTabs[i].getAttribute("data-lab-tab") === currentTab;
@@ -6984,10 +6985,13 @@ initCloudReviews();
     personaPanel.hidden = currentTab !== "persona";
     if (checkinPanel) checkinPanel.hidden = currentTab !== "checkin";
     if (heartPanel) heartPanel.hidden = currentTab !== "heart";
+    var blindPanel = document.getElementById("blindPanel");
+    if (blindPanel) blindPanel.hidden = currentTab !== "blind";
     if (currentTab === "dna") { if (dnaDirty || !dnaReady) renderDna(); }
     else if (currentTab === "persona") renderPersona();
     else if (currentTab === "checkin" && typeof window.renderCheckinCommunity === "function") window.renderCheckinCommunity();
     else if (currentTab === "heart" && typeof window.renderTrackHeartCommunity === "function") window.renderTrackHeartCommunity();
+    else if (currentTab === "blind" && typeof window.renderBlindQuiz === "function") window.renderBlindQuiz();
     if (shouldScroll) section.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
@@ -8035,5 +8039,311 @@ initCloudReviews();
       posterStatus.textContent = "年度听歌档案卡生成失败，请稍后重试。";
     });
   });
+})();
+
+/* =========================================================
+   盲评猜专辑 + 云端数据导出（复用社区短评与云端 GET，不新增云端字段）
+   ========================================================= */
+(function () {
+  var BLIND_STORAGE_PREFIX = "six-signals-blind-quiz-v1::",
+      BLIND_RANKS = [
+        { min: 15, name: "六专通鉴" },
+        { min: 10, name: "光谱猎人" },
+        { min: 6, name: "资深听友" },
+        { min: 3, name: "上耳" },
+        { min: 1, name: "初识辛" },
+        { min: 0, name: "未开猜" }
+      ],
+      blindPanel = document.getElementById("blindPanel"),
+      blindRankBadge = document.getElementById("blindRankBadge"),
+      blindCorrectStat = document.getElementById("blindCorrectStat"),
+      blindTotalStat = document.getElementById("blindTotalStat"),
+      blindStreakStat = document.getElementById("blindStreakStat"),
+      blindRankHint = document.getElementById("blindRankHint"),
+      blindResetBtn = document.getElementById("blindResetBtn"),
+      blindQuestionNo = document.getElementById("blindQuestionNo"),
+      blindPoolInfo = document.getElementById("blindPoolInfo"),
+      blindQuote = document.getElementById("blindQuote"),
+      blindQuoteMeta = document.getElementById("blindQuoteMeta"),
+      blindOptions = document.getElementById("blindOptions"),
+      blindFeedback = document.getElementById("blindFeedback"),
+      blindNextBtn = document.getElementById("blindNextBtn"),
+      blindSkipBtn = document.getElementById("blindSkipBtn"),
+      exportBtn = document.getElementById("exportCloudJsonBtn"),
+      quizState = null,
+      pool = [],
+      currentQuestion = null,
+      optionOrder = [],
+      lastPickedWorkId = "",
+      answered = false;
+
+  function blindOwner() {
+    return reviewClientId || loadReviewClientId();
+  }
+  function blindStatsKey() {
+    return BLIND_STORAGE_PREFIX + blindOwner();
+  }
+  function loadBlindStats() {
+    var owner = blindOwner(), raw = null;
+    try { raw = JSON.parse(localStorage.getItem(blindStatsKey()) || "null"); } catch (error) { raw = null; }
+    if (!raw || typeof raw !== "object" || raw.owner !== owner) {
+      return { owner: owner, correct: 0, total: 0, streak: 0, bestStreak: 0, seen: [] };
+    }
+    return {
+      owner: owner,
+      correct: Math.max(0, Number(raw.correct) || 0),
+      total: Math.max(0, Number(raw.total) || 0),
+      streak: Math.max(0, Number(raw.streak) || 0),
+      bestStreak: Math.max(0, Number(raw.bestStreak) || 0),
+      seen: raw.seen instanceof Array ? raw.seen.slice(-120) : []
+    };
+  }
+  function saveBlindStats() {
+    try { localStorage.setItem(blindStatsKey(), JSON.stringify(quizState)); } catch (error) {
+      console.warn("盲评战绩保存失败", error);
+    }
+  }
+  function blindRankName() {
+    var i;
+    for (i = 0; i < BLIND_RANKS.length; i++) {
+      if (quizState.correct >= BLIND_RANKS[i].min) return BLIND_RANKS[i].name;
+    }
+    return "未开猜";
+  }
+  function renderBlindRank() {
+    blindRankBadge.textContent = blindRankName();
+    blindCorrectStat.textContent = String(quizState.correct);
+    blindTotalStat.textContent = String(quizState.total);
+    blindStreakStat.textContent = String(quizState.bestStreak);
+    if (quizState.correct < 1) blindRankHint.textContent = "累计答对 1 / 3 / 6 / 10 / 15 题，逐级解锁辨识力称号。";
+    else if (quizState.correct < 3) blindRankHint.textContent = "再答对 " + (3 - quizState.correct) + " 题即可升级为「上耳」。";
+    else if (quizState.correct < 6) blindRankHint.textContent = "再答对 " + (6 - quizState.correct) + " 题即可升级为「资深听友」。";
+    else if (quizState.correct < 10) blindRankHint.textContent = "再答对 " + (10 - quizState.correct) + " 题即可升级为「光谱猎人」。";
+    else if (quizState.correct < 15) blindRankHint.textContent = "再答对 " + (15 - quizState.correct) + " 题即可升级为「六专通鉴」。";
+    else blindRankHint.textContent = "已解锁最高称号「六专通鉴」，继续刷新连对纪录吧。";
+  }
+  function buildBlindPool() {
+    var out = [], i, j, stats, item;
+    for (i = 0; i < works.length; i++) {
+      stats = getCommunityStats(works[i]);
+      for (j = 0; j < stats.comments.length; j++) {
+        item = stats.comments[j];
+        if (item.comment && item.comment.replace(/\s/g, "").length >= 6) {
+          out.push({
+            key: works[i].id + "|" + item.clientId + "|" + item.updatedAt,
+            workId: works[i].id,
+            comment: item.comment
+          });
+        }
+      }
+    }
+    return out;
+  }
+  function pickBlindQuestion(avoidKey) {
+    var fresh = [], fallback = [], i, list;
+    for (i = 0; i < pool.length; i++) {
+      if (pool[i].key === avoidKey) continue;
+      if (quizState.seen.indexOf(pool[i].key) === -1) fresh.push(pool[i]);
+      else fallback.push(pool[i]);
+    }
+    list = fresh.length ? fresh : (fallback.length ? fallback : pool);
+    if (!list.length) return null;
+    return list[Math.floor(Math.random() * list.length)];
+  }
+  function shuffledWorkIds() {
+    var arr = [], i, j, temp;
+    for (i = 0; i < works.length; i++) arr.push(works[i].id);
+    for (i = arr.length - 1; i > 0; i--) {
+      j = Math.floor(Math.random() * (i + 1));
+      temp = arr[i]; arr[i] = arr[j]; arr[j] = temp;
+    }
+    return arr;
+  }
+  function findWork(workId) {
+    var i;
+    for (i = 0; i < works.length; i++) if (works[i].id === workId) return works[i];
+    return null;
+  }
+  function renderBlindOptions() {
+    var i, work, btn, img, label;
+    blindOptions.textContent = "";
+    for (i = 0; i < optionOrder.length; i++) {
+      work = findWork(optionOrder[i]);
+      if (!work) continue;
+      btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "blind-option";
+      btn.setAttribute("data-work-id", work.id);
+      img = document.createElement("img");
+      img.src = work.cover;
+      img.alt = "";
+      img.setAttribute("aria-hidden", "true");
+      label = document.createElement("span");
+      label.textContent = "《" + work.title + "》";
+      btn.appendChild(img);
+      btn.appendChild(label);
+      btn.addEventListener("click", (function (workId) {
+        return function () { answerBlindQuestion(workId); };
+      })(work.id));
+      blindOptions.appendChild(btn);
+    }
+  }
+  function renderBlindEmpty() {
+    currentQuestion = null;
+    answered = false;
+    blindQuestionNo.textContent = "等待题库";
+    blindPoolInfo.textContent = "题库 0 条";
+    blindQuote.textContent = "社区短评还不够，先去给任意一张作品写一句短评吧。";
+    blindQuoteMeta.textContent = "短评满 6 字后会自动进入盲评题库";
+    blindOptions.textContent = "";
+    var empty = document.createElement("div");
+    empty.className = "blind-empty";
+    empty.textContent = "当前还没有可盲评的社区短评。你写下第一句之后，所有人的题库都会变多。";
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "lab-primary";
+    btn.textContent = "去打分写短评";
+    btn.addEventListener("click", function () { if (works.length) openReview(works[0].id); });
+    empty.appendChild(btn);
+    blindOptions.appendChild(empty);
+    blindFeedback.textContent = "";
+    blindFeedback.className = "blind-feedback";
+    blindNextBtn.hidden = true;
+    blindSkipBtn.hidden = true;
+  }
+  function startBlindQuestion(avoidKey) {
+    currentQuestion = pickBlindQuestion(avoidKey);
+    answered = false;
+    lastPickedWorkId = "";
+    optionOrder = shuffledWorkIds();
+    renderBlindQuiz();
+  }
+  function answerBlindQuestion(workId) {
+    if (answered || !currentQuestion) return;
+    answered = true;
+    lastPickedWorkId = workId;
+    var correct = workId === currentQuestion.workId,
+        answerWork = findWork(currentQuestion.workId),
+        buttons = blindOptions.querySelectorAll(".blind-option"), i, btn;
+    quizState.total++;
+    if (correct) {
+      quizState.correct++;
+      quizState.streak++;
+      if (quizState.streak > quizState.bestStreak) quizState.bestStreak = quizState.streak;
+    } else quizState.streak = 0;
+    quizState.seen.push(currentQuestion.key);
+    if (quizState.seen.length > 120) quizState.seen = quizState.seen.slice(-120);
+    saveBlindStats();
+    renderBlindRank();
+    for (i = 0; i < buttons.length; i++) {
+      btn = buttons[i];
+      btn.disabled = true;
+      if (btn.getAttribute("data-work-id") === currentQuestion.workId) btn.classList.add("is-correct");
+      else if (btn.getAttribute("data-work-id") === workId) btn.classList.add("is-wrong");
+    }
+    blindFeedback.textContent = correct
+      ? "答对了！这段短评写的是《" + (answerWork ? answerWork.title : currentQuestion.workId) + "》 · 当前连对 " + quizState.streak + " 题。"
+      : "差一点，这段短评写的是《" + (answerWork ? answerWork.title : currentQuestion.workId) + "》 · 去听听看？";
+    blindFeedback.className = "blind-feedback " + (correct ? "is-correct" : "is-wrong");
+    blindQuestionNo.textContent = "第 " + (quizState.total + 1) + " 题";
+    blindNextBtn.hidden = false;
+    blindSkipBtn.hidden = true;
+  }
+  function renderBlindQuiz() {
+    if (!blindPanel) return;
+    if (!quizState) quizState = loadBlindStats();
+    pool = buildBlindPool();
+    renderBlindRank();
+    if (!pool.length) { renderBlindEmpty(); return; }
+    if (currentQuestion) {
+      var stillExists = false, i;
+      for (i = 0; i < pool.length; i++) if (pool[i].key === currentQuestion.key) { stillExists = true; break; }
+      if (!stillExists) { currentQuestion = null; answered = false; lastPickedWorkId = ""; }
+    }
+    if (!currentQuestion) {
+      currentQuestion = pickBlindQuestion();
+      answered = false;
+      lastPickedWorkId = "";
+      optionOrder = shuffledWorkIds();
+    }
+    if (!optionOrder.length) optionOrder = shuffledWorkIds();
+    blindQuestionNo.textContent = "第 " + (quizState.total + 1) + " 题";
+    blindPoolInfo.textContent = "题库 " + pool.length + " 条社区短评 · 匿名";
+    blindQuote.textContent = "「" + currentQuestion.comment + "」";
+    blindQuoteMeta.textContent = answered ? "已揭晓 · 匿名短评 · 不含署名与评分" : "匿名短评 · 不含署名与评分";
+    renderBlindOptions();
+    if (answered) {
+      var buttons = blindOptions.querySelectorAll(".blind-option"), j, id;
+      for (j = 0; j < buttons.length; j++) {
+        buttons[j].disabled = true;
+        id = buttons[j].getAttribute("data-work-id");
+        if (id === currentQuestion.workId) buttons[j].classList.add("is-correct");
+        else if (id === lastPickedWorkId) buttons[j].classList.add("is-wrong");
+      }
+      blindNextBtn.hidden = false;
+      blindSkipBtn.hidden = true;
+    } else {
+      blindFeedback.textContent = "";
+      blindFeedback.className = "blind-feedback";
+      blindNextBtn.hidden = true;
+      blindSkipBtn.hidden = false;
+    }
+  }
+  window.renderBlindQuiz = renderBlindQuiz;
+  window.getBlindQuizSnapshot = function () {
+    return {
+      stats: quizState,
+      question: currentQuestion,
+      order: optionOrder.slice(),
+      answered: answered,
+      poolSize: pool.length
+    };
+  };
+
+  if (blindPanel) {
+    blindSkipBtn.addEventListener("click", function () { startBlindQuestion(currentQuestion ? currentQuestion.key : ""); });
+    blindNextBtn.addEventListener("click", function () { startBlindQuestion(currentQuestion ? currentQuestion.key : ""); });
+    blindResetBtn.addEventListener("click", function () {
+      if (!window.confirm("确定要清空你的盲评战绩吗？")) return;
+      quizState = { owner: blindOwner(), correct: 0, total: 0, streak: 0, bestStreak: 0, seen: [] };
+      saveBlindStats();
+      startBlindQuestion(currentQuestion ? currentQuestion.key : "");
+      showToast("盲评战绩已重置");
+    });
+    renderBlindQuiz();
+  }
+
+  // 导出云端原始 JSON：只读 GET，不触发任何 PUT
+  if (exportBtn) {
+    exportBtn.addEventListener("click", function () {
+      var originalText = exportBtn.textContent;
+      exportBtn.disabled = true;
+      exportBtn.textContent = "正在读取云端…";
+      function fetchRaw(timeoutMs) {
+        return cloudRequestWithTimeout(CLOUD_REVIEW_URL + "?t=" + Date.now(),
+          { method: "GET", cache: "no-store" }, timeoutMs);
+      }
+      fetchRaw(15000).catch(function () { return fetchRaw(20000); }).then(function (data) {
+        var text = JSON.stringify(data, null, 2),
+            blob = new Blob([text], { type: "application/json;charset=utf-8" }),
+            url = URL.createObjectURL(blob),
+            link = document.createElement("a"),
+            now = new Date(), pad = function (n) { return n < 10 ? "0" + n : String(n); };
+        link.href = url;
+        link.download = "lexie-archive-backup-" + now.getFullYear() + pad(now.getMonth() + 1) + pad(now.getDate()) + "-" + pad(now.getHours()) + pad(now.getMinutes()) + ".json";
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        window.setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+        showToast("已导出云端备份 · " + Math.max(1, Math.round(blob.size / 1024)) + " KB");
+      }).catch(function (error) {
+        console.warn("导出云端数据失败", error);
+        showToast("云端读取失败，请稍后重试", null, null, null, 5000);
+      }).then(function () {
+        exportBtn.disabled = false;
+        exportBtn.textContent = originalText;
+      });
+    });
+  }
 })();
 

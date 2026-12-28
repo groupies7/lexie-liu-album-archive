@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>刘柏辛专辑介绍 · 互动档案</title>
-  <link rel="stylesheet" href="style.css?v=20261228a">
+  <link rel="stylesheet" href="style.css?v=20261228b">
 
   <link rel="canonical" href="https://groupies7.github.io/lexie-liu-album-archive/">
   <meta name="theme-color" content="#100e0d">
@@ -377,6 +377,7 @@
           <button class="lab-tab" id="personaTab" type="button" role="tab" aria-selected="false" aria-controls="personaPanel" data-lab-tab="persona" tabindex="-1">专辑人格测试</button>
           <button class="lab-tab" id="checkinTab" type="button" role="tab" aria-selected="false" aria-controls="checkinPanel" data-lab-tab="checkin" tabindex="-1">每日听歌签到</button>
           <button class="lab-tab" id="heartTab" type="button" role="tab" aria-selected="false" aria-controls="heartPanel" data-lab-tab="heart" tabindex="-1">单曲红心</button>
+          <button class="lab-tab" id="blindTab" type="button" role="tab" aria-selected="false" aria-controls="blindPanel" data-lab-tab="blind" tabindex="-1">盲评猜专辑</button>
         </div>
       </div>
 
@@ -602,6 +603,38 @@
               <div class="heart-top-list" id="heartTopList"></div>
             </section>
           </aside>
+        </div>
+      </div>
+
+      <div class="lab-panel blind-panel" id="blindPanel" role="tabpanel" aria-labelledby="blindTab" hidden>
+        <div class="blind-layout">
+          <aside class="blind-rank">
+            <p class="eyebrow">BLIND REVIEW QUIZ</p>
+            <h3 id="blindRankTitle">盲评猜专辑</h3>
+            <p class="blind-lead">只读社区听友留下的匿名短评，不显示署名与分数，猜它写的是六张作品里的哪一张。</p>
+            <div class="blind-rank-badge" id="blindRankBadge">未开猜</div>
+            <div class="blind-stats">
+              <div><span>答对</span><strong id="blindCorrectStat">0</strong></div>
+              <div><span>已猜</span><strong id="blindTotalStat">0</strong></div>
+              <div><span>最高连对</span><strong id="blindStreakStat">0</strong></div>
+            </div>
+            <p class="blind-rank-hint" id="blindRankHint">累计答对 1 / 3 / 6 / 10 / 15 题，逐级解锁辨识力称号。</p>
+            <button class="lab-secondary" id="blindResetBtn" type="button">重置我的战绩</button>
+          </aside>
+          <div class="blind-stage">
+            <div class="blind-stage-head">
+              <span class="blind-question-no" id="blindQuestionNo">第 1 题</span>
+              <span class="blind-pool-info" id="blindPoolInfo">社区短评题库</span>
+            </div>
+            <blockquote class="blind-quote" id="blindQuote">正在读取社区短评…</blockquote>
+            <p class="blind-quote-meta" id="blindQuoteMeta">匿名短评 · 不含署名与评分</p>
+            <div class="blind-options" id="blindOptions"></div>
+            <div class="blind-feedback" id="blindFeedback" aria-live="polite"></div>
+            <div class="blind-actions">
+              <button class="lab-primary" id="blindNextBtn" type="button" hidden>下一题 →</button>
+              <button class="lab-secondary" id="blindSkipBtn" type="button">换一题</button>
+            </div>
+          </div>
         </div>
       </div>
     </section>
@@ -913,6 +946,10 @@
     <p>刘柏辛专辑介绍</p>
     <p>版权所有：立刻唔  Groupies</p>
     <p>非官方网站，仅供课程学习与交流，作品信息以官方发布为准。</p>
+    <div class="footer-backup">
+      <button class="footer-export-btn" id="exportCloudJsonBtn" type="button">导出云端数据 JSON</button>
+      <p>把全站公开数据原样备份到本地，防范免费存储过期或容量上限。</p>
+    </div>
   </footer>
 
   <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true" hidden>
@@ -923,6 +960,6 @@
     <button class="toast-action" id="toastAction" type="button" hidden></button>
   </div>
 
-<script src="script.js?v=20261228a"></script>
+<script src="script.js?v=20261228b"></script>
 </body>
 </html>

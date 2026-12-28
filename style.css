@@ -3430,3 +3430,48 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outlin
   .checkin-hot-row { grid-template-columns: 72px 1fr 36px; }
 }
 
+/* 盲评猜专辑 */
+.blind-layout { display: grid; grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr); gap: 20px; align-items: start; }
+.blind-rank, .blind-stage { padding: clamp(22px, 3vw, 32px); border: 1px solid var(--line); border-radius: 16px; background: rgba(16,14,13,0.35); }
+.blind-rank h3 { margin: 8px 0 12px; font-family: "Noto Serif SC", "Source Han Serif SC", "STSong", serif; font-size: clamp(22px, 2.6vw, 28px); font-weight: 500; }
+.blind-lead { margin: 0 0 20px; color: var(--muted); font-size: 13px; line-height: 1.75; }
+.blind-rank-badge { display: inline-block; padding: 8px 18px; border: 1px solid var(--accent); border-radius: 999px; background: rgba(217,177,138,0.12); color: var(--accent); font-size: 14px; letter-spacing: 0.08em; }
+.blind-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 20px; }
+.blind-stats > div { padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: rgba(16,14,13,0.35); }
+.blind-stats span { display: block; color: var(--muted); font-size: 10px; }
+.blind-stats strong { display: block; margin-top: 4px; color: var(--text); font-size: 19px; font-family: "Bodoni Moda", Georgia, serif; font-weight: 500; }
+.blind-rank-hint { margin: 16px 0 18px; color: var(--muted); font-size: 11px; line-height: 1.7; }
+.blind-stage-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.blind-question-no { color: var(--accent); font-size: 12px; letter-spacing: 0.12em; }
+.blind-pool-info { color: var(--muted); font-size: 11px; }
+.blind-quote { max-height: 280px; overflow: auto; margin: 22px 0 10px; padding: 20px 22px; border-left: 2px solid var(--accent); border-radius: 0 12px 12px 0; background: rgba(217,177,138,0.06); color: var(--text); font-family: "Noto Serif SC", "Source Han Serif SC", "STSong", serif; font-size: clamp(16px, 2vw, 20px); line-height: 1.85; white-space: pre-wrap; word-break: break-word; }
+.blind-quote-meta { margin: 0 0 20px; color: var(--muted); font-size: 11px; }
+.blind-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.blind-option { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: rgba(255,248,240,0.025); color: var(--text); font-size: 13px; text-align: left; cursor: pointer; transition: border-color 0.2s, background 0.2s, transform 0.2s; }
+.blind-option:hover:not(:disabled) { border-color: var(--accent); transform: translateY(-1px); }
+.blind-option img { width: 34px; height: 34px; object-fit: cover; border-radius: 6px; flex: none; }
+.blind-option span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.blind-option.is-correct { border-color: #7bbf8a; background: rgba(123,191,138,0.14); }
+.blind-option.is-wrong { border-color: #d97a7a; background: rgba(217,122,122,0.12); }
+.blind-option:disabled { cursor: default; }
+.blind-feedback { min-height: 1.6em; margin: 16px 0 0; color: var(--muted); font-size: 12px; line-height: 1.7; }
+.blind-feedback.is-correct { color: #9fd4ab; }
+.blind-feedback.is-wrong { color: #e5a3a3; }
+.blind-actions { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
+.blind-actions button[hidden] { display: none; }
+.blind-empty { padding: 18px; border: 1px dashed var(--line); border-radius: 12px; color: var(--muted); font-size: 13px; line-height: 1.8; }
+.blind-empty button { margin-top: 12px; }
+
+.footer-backup { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+.footer-export-btn { padding: 8px 18px; border: 1px solid var(--line); border-radius: 999px; background: rgba(255,248,240,0.04); color: var(--text); font-size: 12px; cursor: pointer; }
+.footer-export-btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+.footer-export-btn:disabled { opacity: 0.6; cursor: wait; }
+.footer-backup p { margin: 0; font-size: 11px; color: var(--muted); }
+
+@media (max-width: 900px) {
+  .blind-layout { grid-template-columns: 1fr; }
+}
+@media (max-width: 620px) {
+  .blind-options { grid-template-columns: 1fr; }
+}
+
