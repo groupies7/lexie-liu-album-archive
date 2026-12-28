@@ -8047,24 +8047,9 @@ initCloudReviews();
 (function () {
   var BLIND_STORAGE_PREFIX = "six-signals-blind-quiz-v1::",
       BLIND_QUESTIONS = [
-        { id: "q01", workId: "2029", text: "19 岁的她向十年后的自己发问：「十年后的世界长什么样子？」，开篇是《Like A Mercedes》的引擎轰鸣。是哪张作品？" },
-        { id: "q02", workId: "2029", text: "把花木兰错置进科幻未来，被称作「国风嘻哈里程碑」的《Mulan》，收录在哪张作品里？" },
-        { id: "q03", workId: "2029", text: "《Sleep Away》《Watch Me》《Dripping Sauce》全在这一张里，还凭它获得第 30 届金曲奖最佳新人奖提名。是哪张作品？" },
-        { id: "q04", workId: "2030", text: "「2030 = 2019 − 1998」，与《2029》相隔仅 108 天的橙蓝姊妹篇，是哪张作品？" },
-        { id: "q05", workId: "2030", text: "开场曲叫《Nada》，西语意思是「什么都没有」，第一句唱着「My pocket hefty actin like its nada」。是哪张作品？" },
-        { id: "q06", workId: "2030", text: "灵感来自《了不起的盖茨比》、反复吟唱「I just want to be loved」的《Hat Trick》，收在哪张作品里？" },
         { id: "q07", workId: "无限意识", text: "花了整整一年半制作九首歌，拒绝美国厂牌邀约、宣告成立独立小工作室，是哪张作品？" },
-        { id: "q08", workId: "无限意识", text: "以《Manta》开场、以《捉迷藏》收尾；后者的 MV 里是母星被毁后独自漂浮在外太空的孤独女孩。是哪张作品？" },
-        { id: "q09", workId: "无限意识", text: "曲目里有《玫瑰星云》《潘洛斯阶梯》《黑洞》《地球蓝》，还有以电话铃声开场的《健忘》。是哪张作品？" },
         { id: "q10", workId: "上线了", text: "以游戏术语「Gone Gold（进厂压盘）」为题，把升级闯关做成整张概念，是哪张作品？" },
-        { id: "q11", workId: "上线了", text: "《有吗炒面》《香芋的错觉》《猪猪锤》都在里面，还用长达四分钟的制作组报幕当作 Outro《GO PSYCHOTIC!》。是哪张作品？" },
-        { id: "q12", workId: "上线了", text: "《Shadow》被写成对偶像的致敬：演唱会现场穿亮片西装学 MJ 踢腿，主题也呼应《Smooth Criminal》。这首歌属于哪张作品？" },
-        { id: "q13", workId: "幸福星", text: "时隔三年的 LL3，用塔罗牌主题串起《命运》《爱无限》，并获第 1 届浪潮音乐大赏最佳电子专辑。是哪张作品？" },
-        { id: "q14", workId: "幸福星", text: "《3.14159》写的是被公式化生活困扰、大叫着要当「超级恶棍」的那一面，还拿下浪潮音乐大赏最佳电子歌曲。是哪张作品？" },
-        { id: "q15", workId: "幸福星", text: "收录了《Gaia》《DIABLO》《三生万物》《香缇颂》，语言横跨中文、英文、西语、约鲁巴语与梵语。是哪张作品？" },
-        { id: "q16", workId: "Teenage Ramble", text: "被称作「一场正在进行中的成年礼」，想陪伴那个「成长得太匆忙」、有时迷路却始终在探索的你。是哪张作品？" },
-        { id: "q17", workId: "Teenage Ramble", text: "《ADRENALINE》有飞天小女警既视感，《FFFFF》像千禧年非主流网站配乐，整张带着 00 年代欧美 Diva 的影子。是哪张 EP？" },
-        { id: "q18", workId: "Teenage Ramble", text: "精准的 glitch 与 autotune 变少，转向流行、另类摇滚与舞曲，被形容为「青春时代最想拥有的礼物」。是哪张作品？" }
+        { id: "q16", workId: "Teenage Ramble", text: "被称作「一场正在进行中的成年礼」，想陪伴那个「成长得太匆忙」、有时迷路却始终在探索的你。是哪张作品？" }
       ],
       BLIND_RANKS = [
         { min: 15, name: "六专通鉴" },
