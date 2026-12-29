@@ -3461,7 +3461,16 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outlin
 .heart-top-count { color: var(--text); font-size: 12px; text-align: right; }
 
 .poster-studio-extra { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
-.poster-studio-extra button { width: 100%; }
+.poster-studio-extra button {
+  width: 100%; min-height: 46px;
+  border: 1px solid rgba(217, 177, 138, 0.55); border-radius: 999px;
+  background: rgba(217, 177, 138, 0.08); color: var(--accent);
+  font-size: 13px; font-weight: 700; letter-spacing: 0.04em;
+  transition: border-color .2s, background .2s, color .2s;
+}
+.poster-studio-extra button:hover:not(:disabled) {
+  border-color: var(--accent); background: rgba(217, 177, 138, 0.18);
+}
 
 @media (max-width: 900px) {
   .checkin-layout, .heart-layout { grid-template-columns: 1fr; }
