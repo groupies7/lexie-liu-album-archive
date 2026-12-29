@@ -473,6 +473,7 @@ var currentFilter = "all",
     cloudSyncBusy = false,
     cloudSyncQueued = false,
     cloudDirty = false,
+    importInProgress = false,
     cloudSyncState = "idle",
     cloudSyncMessage = "",
     CLOUD_REPLY_LIMIT = 200,
@@ -2751,7 +2752,7 @@ function scheduleCloudSync(immediate) {
 }
 
 function pollCloudReviews() {
-  if (document.hidden || cloudSyncBusy) return;
+  if (document.hidden || cloudSyncBusy || importInProgress) return;
   cloudFetchReviews().then(function (remote) {
     var changed = applyRemoteCloudData(remote);
     pruneOldTombstones();
@@ -8326,6 +8327,158 @@ initCloudReviews();
         exportBtn.textContent = originalText;
       });
     });
+  }
+
+  // 导入云端原始 JSON：格式校验 + 差异提示 + 二次确认 + 整站覆盖
+  var importBtn = document.getElementById("importCloudJsonBtn"),
+      importInput = document.getElementById("importCloudJsonInput"),
+      importStatus = document.getElementById("importCloudJsonStatus"),
+      IMPORT_BUCKETS = [
+        "submissions", "replies", "notes", "noteLikes", "noteReplies",
+        "pkResults", "pkSpeeches", "pkSpeechLikes", "pkSpeechReplies",
+        "personaShares", "personaAffirms", "personaReplies",
+        "checkins", "trackLikes"
+      ];
+
+  function setImportStatus(text, tone) {
+    if (!importStatus) return;
+    importStatus.textContent = text || "";
+    if (tone) importStatus.setAttribute("data-tone", tone);
+    else importStatus.removeAttribute("data-tone");
+  }
+  function formatImportTime(stamp) {
+    var n = Number(stamp) || 0;
+    if (!n) return "未知时间";
+    var d = new Date(n), pad = function (x) { return x < 10 ? "0" + x : String(x); };
+    return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) + " " + pad(d.getHours()) + ":" + pad(d.getMinutes());
+  }
+  function jsonByteSize(value) {
+    var text = JSON.stringify(value);
+    return {
+      text: text,
+      bytes: typeof TextEncoder === "function" ? new TextEncoder().encode(text).length : text.length
+    };
+  }
+  function countImportRecords(data) {
+    var total = 0, i, key, bucket;
+    for (i = 0; i < IMPORT_BUCKETS.length; i++) {
+      bucket = data && data[IMPORT_BUCKETS[i]];
+      if (!bucket || typeof bucket !== "object") continue;
+      for (key in bucket) {
+        if (Object.prototype.hasOwnProperty.call(bucket, key)) total++;
+      }
+    }
+    return total;
+  }
+  function describeImportSnapshot(data, stampOverride) {
+    var size = jsonByteSize(data);
+    return formatImportTime(stampOverride === undefined ? data.updatedAt : stampOverride) +
+      " · " + (size.bytes / 1024).toFixed(1) + " KB · " + countImportRecords(data) + " 条记录";
+  }
+  function validateImportText(rawText) {
+    var parsed, i, key, known = 0, size, payload, rawStamp;
+    try { parsed = JSON.parse(rawText); } catch (error) { throw new Error("文件不是有效的 JSON 格式"); }
+    if (!parsed || typeof parsed !== "object" || parsed instanceof Array) throw new Error("备份顶层结构不是对象");
+    for (i = 0; i < IMPORT_BUCKETS.length; i++) {
+      key = IMPORT_BUCKETS[i];
+      if (Object.prototype.hasOwnProperty.call(parsed, key)) {
+        known++;
+        if (!parsed[key] || typeof parsed[key] !== "object" || parsed[key] instanceof Array) {
+          throw new Error("备份字段 " + key + " 结构异常");
+        }
+      }
+    }
+    if (known < 2) throw new Error("这不是本站导出的云端备份文件");
+    rawStamp = Number(parsed.updatedAt) || 0;
+    payload = normalizeCloudData(parsed);
+    payload.updatedAt = Math.max(Date.now(), rawStamp);
+    size = jsonByteSize(payload);
+    if (size.bytes > CLOUD_MAX_BYTES) throw new Error("备份恢复后超过 96 KB 容量保护线");
+    if (!cloudDataHasContent(payload)) throw new Error("备份内容为空，拒绝覆盖云端");
+    return { payload: payload, size: size, rawStamp: rawStamp };
+  }
+  function replaceLocalCloudState(data) {
+    cloudSubmissions = data.submissions;
+    cloudReplies = data.replies;
+    cloudNotes = data.notes;
+    cloudNoteLikes = data.noteLikes;
+    cloudNoteReplies = data.noteReplies;
+    cloudPkResults = data.pkResults;
+    cloudPkSpeeches = data.pkSpeeches;
+    cloudPkSpeechLikes = data.pkSpeechLikes;
+    cloudPkSpeechReplies = data.pkSpeechReplies;
+    cloudPersonaShares = data.personaShares;
+    cloudPersonaAffirms = data.personaAffirms;
+    cloudPersonaReplies = data.personaReplies;
+    cloudCheckins = data.checkins;
+    cloudTrackLikes = data.trackLikes;
+    cloudDirty = false;
+    cloudSyncQueued = false;
+    pruneOldTombstones();
+    renderAllRatingViews();
+  }
+  function waitCloudIdle() {
+    return new Promise(function (resolve) {
+      var tries = 0;
+      (function step() {
+        if (!cloudSyncBusy || ++tries > 40) { resolve(); return; }
+        window.setTimeout(step, 100);
+      })();
+    });
+  }
+  function handleImportFile(file) {
+    if (!file) return;
+    importInProgress = true;
+    setImportStatus("正在校验备份文件…", "muted");
+    var reader = new FileReader();
+    reader.onerror = function () {
+      importInProgress = false;
+      setImportStatus("文件读取失败，请重试", "error");
+    };
+    reader.onload = function () {
+      var checked;
+      try { checked = validateImportText(String(reader.result || "")); }
+      catch (error) {
+        importInProgress = false;
+        setImportStatus("导入失败：" + error.message, "error");
+        showToast("导入失败：" + error.message, null, null, null, 6000);
+        return;
+      }
+      waitCloudIdle().then(function () {
+        return cloudRequestWithTimeout(CLOUD_REVIEW_URL + "?t=" + Date.now(),
+          { method: "GET", cache: "no-store" }, 15000);
+      }).then(function (liveRaw) {
+        var live = normalizeCloudData(liveRaw);
+        var message = "即将用备份文件覆盖全站云端数据，此操作不可撤销。\n\n" +
+          "备份文件：" + file.name + "\n" +
+          "备份内容：" + describeImportSnapshot(checked.payload, checked.rawStamp) + "\n" +
+          "当前云端：" + describeImportSnapshot(live) + "\n\n" +
+          "确认后所有访客刷新页面将看到备份中的数据；若有人本地暂存了未同步内容，之后仍可能自动合并回云端。";
+        if (!window.confirm(message)) {
+          importInProgress = false;
+          setImportStatus("已取消导入，云端数据未改动", "muted");
+          return null;
+        }
+        setImportStatus("正在写入云端…", "muted");
+        return cloudWriteReviews(checked.payload).then(function () {
+          replaceLocalCloudState(checked.payload);
+          setCloudSyncStatus("saved", "已从备份恢复 · 所有人可见");
+          setImportStatus("恢复成功 · " + describeImportSnapshot(checked.payload, checked.rawStamp), "");
+          showToast("云端数据已从备份恢复");
+        });
+      }).catch(function (error) {
+        console.warn("导入云端备份失败", error);
+        setImportStatus("导入失败：" + (error && error.message ? error.message : "云端写入失败，请稍后重试"), "error");
+        showToast("导入失败，云端数据未改动", null, null, null, 6000);
+      }).then(function () {
+        importInProgress = false;
+      });
+    };
+    reader.readAsText(file, "utf-8");
+  }
+  if (importBtn && importInput) {
+    importBtn.addEventListener("click", function () { importInput.value = ""; importInput.click(); });
+    importInput.addEventListener("change", function () { handleImportFile(importInput.files && importInput.files[0]); });
   }
 })();
 
